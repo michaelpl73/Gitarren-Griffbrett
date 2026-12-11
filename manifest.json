@@ -1,0 +1,37 @@
+{
+  "name": "Gitarren-Griffbrett Lern-App",
+  "short_name": "Griffbrett",
+  "description": "Interaktives Gitarren-Griffbrett mit Lernmodus, Übungen und Favoriten",
+  "lang": "de-DE",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17120e",
+  "theme_color": "#17120e",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lernmodus",
+      "url": "./#learn"
+    },
+    {
+      "name": "Übungen",
+      "url": "./#practice"
+    }
+  ]
+}
