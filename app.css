@@ -119,3 +119,13 @@ details > * + * { margin-top: 10px; }
 .grip .gPos { fill: var(--text); font-size: 10px; text-anchor: middle; font-weight: 700; }
 .grip .gNote { fill: var(--muted); font-size: 9px; text-anchor: middle; }
 .version { margin: 4px 0 0; color: var(--muted); font-size: .9rem; text-align: center; }
+
+/* 1.3: Griffbrett im Hochformat seitlich wischbar, Seite selbst bleibt fest */
+main { grid-template-columns: minmax(0, 1fr); }
+main > * { min-width: 0; }
+html, body { overflow-x: hidden; }
+/* Handy quer: Griffbrett ganz oben, damit es sofort sichtbar ist */
+@media (orientation: landscape) and (max-height: 520px) {
+  #boardWrap { order: -1; }
+  .topbar { position: static; padding-top: 4px; padding-bottom: 4px; }
+}

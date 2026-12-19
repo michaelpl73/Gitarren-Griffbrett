@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -129,7 +129,7 @@ const T = {
 
 // ---------- Zustand ----------
 const DEFAULTS = {
-  lang: 'de', acc: 'auto', labels: 'note', frets: 15, orient: 'auto', lefty: false, sound: true,
+  lang: 'de', acc: 'auto', labels: 'note', frets: 15, orient: 'h', lefty: false, sound: true,
   tuning: 'std', layers: { notes: false, scale: true, penta: false, chord: false, caged: false },
   scaleRoot: 9, scaleType: 'minor', pentaRoot: 9, pentaType: 'minor', pentaBox: 'all',
   chordRoot: 9, chordType: 'min', noteFocus: 'all', custom: [], voicing: null,
@@ -141,6 +141,8 @@ try { S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{
 catch { S = Object.assign({}, DEFAULTS); }
 S.layers = Object.assign({}, DEFAULTS.layers, S.layers);
 if (!Array.isArray(S.custom)) S.custom = [];
+// Ab 1.3: Griffbrett standardmäßig immer waagerecht (auch im Hochformat)
+if (S.orient !== 'v') S.orient = 'h';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 const $ = q => document.querySelector(q);
@@ -438,11 +440,7 @@ function el(name, attrs, parent, text) {
   if (parent) parent.appendChild(e);
   return e;
 }
-function isVertical() {
-  if (S.orient === 'v') return true;
-  if (S.orient === 'h') return false;
-  return window.innerWidth < 700 && window.innerHeight > window.innerWidth;
-}
+function isVertical() { return S.orient === 'v'; }
 
 function render() {
   FLATS = useFlats();
@@ -471,7 +469,7 @@ function render() {
   } else {
     strGap = 38;
     alongStart = 30;
-    neckLen = Math.max(availW - alongStart - openSpace - 14, N * 50);
+    neckLen = Math.max(availW - alongStart - openSpace - 14, N * (availW < 600 ? 44 : 50));
     crossStart = 6 + bandPad + strGap / 2;
   }
   const crossLen = (NS - 1) * strGap;

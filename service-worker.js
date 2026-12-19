@@ -1,5 +1,5 @@
 // Bei jeder neuen Version VERSION erhöhen (gleich wie APP_VERSION in app.js und version.json)
-const VERSION = '1.2';
+const VERSION = '1.3';
 const CACHE = 'griffbrett-' + VERSION;
 const FILES = ['./', './index.html', './app.css?v=' + VERSION, './app.js?v=' + VERSION, './manifest.json', './version.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'];

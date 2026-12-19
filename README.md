@@ -1,13 +1,13 @@
 # Gitarren-Griffbrett
 
-Aktuelle Version: **1.2** (steht in der App unter Einstellungen)
+Aktuelle Version: **1.3** (steht in der App unter Einstellungen)
 
 Web-App (PWA) für das Gitarren-Griffbrett, optimiert für Android-Handys.
 
 **App öffnen:** https://michaelpl73.github.io/Gitarren-Griffbrett/
 
 ## Funktionen
-- Griffbrett waagerecht oder senkrecht (automatisch je nach Handy-Haltung), 12 bis 24 Bünde, Linkshänder-Modus
+- Griffbrett waagerecht (Hoch- und Querformat, zum Wischen) oder wahlweise senkrecht, 12 bis 24 Bünde, Linkshänder-Modus
 - Ebenen, einzeln ein- und ausschaltbar und kombinierbar:
   - **Alle Noten** (optional nur eine bestimmte Note hervorheben)
   - **Tonleiter** in jeder Tonart (Dur, Moll, harmonisch/melodisch Moll, alle Kirchentonarten, Blues u. a.)
@@ -26,7 +26,8 @@ Link in Chrome öffnen, dann Menü ⋮ > „App installieren“ bzw. „Zum Star
 Settings > Pages > Source „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
 
 ## Versionen
-- **1.2**: Updates setzen sich automatisch durch (auch in der installierten App), Knopf „Nach Updates suchen“
+- **1.3**: Griffbrett immer waagerecht, auch im Hochformat (seitlich wischen; senkrecht weiterhin wählbar), im Querformat steht das Griffbrett ganz oben
+- 1.2: Updates setzen sich automatisch durch (auch in der installierten App), Knopf „Nach Updates suchen“
 - 1.1: Griffbilder für Akkorde, CAGED-System, Versionsanzeige in den Einstellungen
 - 1.0: Griffbrett mit Noten, Tonleitern, Pentatoniken, Akkorden, Stimmungen, Einstellungen DE/EN
 
