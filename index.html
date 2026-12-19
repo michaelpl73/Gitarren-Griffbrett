@@ -10,7 +10,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Gitarren-Griffbrett</title>
-  <link rel="stylesheet" href="app.css?v=3">
+  <link rel="stylesheet" href="app.css?v=1.1">
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,7 @@
         <button class="toggle" data-layer="scale" aria-pressed="false"><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></button>
         <button class="toggle" data-layer="penta" aria-pressed="false"><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></button>
         <button class="toggle" data-layer="chord" aria-pressed="false"><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></button>
+        <button class="toggle" data-layer="caged" aria-pressed="false"><i class="sw sw-caged"></i><span>CAGED</span></button>
       </div>
 
       <div class="opts" id="optsScale" hidden>
@@ -52,6 +53,11 @@
       <div class="opts" id="optsChord" hidden>
         <label class="field"><span data-i18n="root">Grundton</span><select id="chordRoot" class="rootSel"></select></label>
         <label class="field grow"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
+      </div>
+      <div class="opts" id="optsCaged" hidden>
+        <label class="field"><span data-i18n="root">Grundton</span><select id="cagedRoot" class="rootSel"></select></label>
+        <label class="field"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual"></select></label>
+        <label class="field grow"><span data-i18n="shape">Form</span><select id="cagedShape"></select></label>
       </div>
       <div class="opts" id="optsNotes" hidden>
         <label class="field grow"><span data-i18n="highlightNote">Note hervorheben</span><select id="noteFocus"></select></label>
@@ -116,12 +122,14 @@
         <button type="button" class="btn" id="ctSave" data-i18n="save">Speichern</button>
       </details>
 
+      <p class="version"><span data-i18n="version">Version</span> <b id="appVersion"></b></p>
+
       <div class="dlgFoot">
         <button class="btn primary" value="close" data-i18n="close">Fertig</button>
       </div>
     </form>
   </dialog>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=1.1"></script>
 </body>
 </html>

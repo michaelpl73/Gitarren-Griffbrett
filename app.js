@@ -1,4 +1,5 @@
 'use strict';
+const APP_VERSION = '1.1';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -100,7 +101,11 @@ const T = {
     addTuning: '+ Neue Stimmung anlegen', name: 'Name', strings: 'Saiten', ctHint: 'Von der tiefsten zur höchsten Saite:',
     save: 'Speichern', close: 'Fertig', del: 'Löschen', noCustom: 'Noch keine eigenen Stimmungen.',
     custom: 'Eigene', tones: 'Töne', intervals: 'Intervalle', hintEmpty: 'Tippe oben auf „Alle Noten“, „Tonleiter“, „Pentatonik“ oder „Akkord“, um sie auf dem Griffbrett anzuzeigen. Mehrere gleichzeitig sind möglich.',
-    string: 'Saite', fret: 'Bund', open: 'leer', defaultName: 'Meine Stimmung', board: 'Griffbrett'
+    string: 'Saite', fret: 'Bund', open: 'leer', defaultName: 'Meine Stimmung', board: 'Griffbrett',
+    quality: 'Tongeschlecht', major: 'Dur', minor: 'Moll', shape: 'Form', allShapes: 'Alle 5 Formen', shapeName: '-Form',
+    version: 'Version', grips: 'Griffbilder', gripHint: 'Antippen zeigt den Griff auf dem Griffbrett, nochmal antippen blendet ihn aus.',
+    noGrips: 'Für diesen Akkord wurde in dieser Stimmung kein spielbarer Griff gefunden.', cagedNA: 'CAGED gibt es nur für 6-saitige Stimmungen mit Standard-Abständen (z. B. Standard E, E♭, D-Standard).',
+    frets2: 'Bund', cagedShapes: 'Formen'
   },
   en: {
     appName: 'Guitar Fretboard', install: 'Install', settings: 'Settings', tuning: 'Tuning',
@@ -114,16 +119,21 @@ const T = {
     addTuning: '+ Add new tuning', name: 'Name', strings: 'Strings', ctHint: 'From lowest to highest string:',
     save: 'Save', close: 'Done', del: 'Delete', noCustom: 'No custom tunings yet.',
     custom: 'Custom', tones: 'Notes', intervals: 'Intervals', hintEmpty: 'Tap “All notes”, “Scale”, “Pentatonic” or “Chord” above to show them on the fretboard. You can combine several.',
-    string: 'String', fret: 'Fret', open: 'open', defaultName: 'My tuning', board: 'Fretboard'
+    string: 'String', fret: 'Fret', open: 'open', defaultName: 'My tuning', board: 'Fretboard',
+    quality: 'Quality', major: 'Major', minor: 'Minor', shape: 'Shape', allShapes: 'All 5 shapes', shapeName: ' shape',
+    version: 'Version', grips: 'Chord shapes', gripHint: 'Tap to show the shape on the fretboard, tap again to hide it.',
+    noGrips: 'No playable shape found for this chord in this tuning.', cagedNA: 'CAGED is only available for 6-string tunings with standard intervals (e.g. Standard E, E♭, D Standard).',
+    frets2: 'fret', cagedShapes: 'Shapes'
   }
 };
 
 // ---------- Zustand ----------
 const DEFAULTS = {
   lang: 'de', acc: 'auto', labels: 'note', frets: 15, orient: 'auto', lefty: false, sound: true,
-  tuning: 'std', layers: { notes: false, scale: true, penta: false, chord: false },
+  tuning: 'std', layers: { notes: false, scale: true, penta: false, chord: false, caged: false },
   scaleRoot: 9, scaleType: 'minor', pentaRoot: 9, pentaType: 'minor', pentaBox: 'all',
-  chordRoot: 9, chordType: 'min', noteFocus: 'all', custom: []
+  chordRoot: 9, chordType: 'min', noteFocus: 'all', custom: [], voicing: null,
+  cagedRoot: 0, cagedQual: 'major', cagedShape: 'all'
 };
 const KEY = 'gg-state-v2';
 let S;
@@ -145,7 +155,8 @@ function useFlats() {
   if (S.acc === 'flat') return true;
   // Automatisch: nach der Tonart der obersten aktiven Ebene
   let root = null, minorish = false;
-  if (S.layers.chord) { root = S.chordRoot; const c = CHORDS[S.chordType]; minorish = c.t.some(x => x[0] === 3); }
+  if (S.layers.caged && !S.layers.chord) { root = S.cagedRoot; minorish = S.cagedQual === 'minor'; }
+  else if (S.layers.chord) { root = S.chordRoot; const c = CHORDS[S.chordType]; minorish = c.t.some(x => x[0] === 3); }
   else if (S.layers.penta) { root = S.pentaRoot; minorish = PENTAS[S.pentaType].iv.includes(3) && !PENTAS[S.pentaType].iv.includes(4); }
   else if (S.layers.scale) { root = S.scaleRoot; const iv = SCALES[S.scaleType].iv; minorish = iv.includes(3) && !iv.includes(4); }
   if (root === null) return false;
@@ -209,13 +220,195 @@ function pentaBoxPositions(boxIdx) {
   return result;
 }
 
+// ---------- CAGED ----------
+// Griffformen in Standardstimmung (tiefe E-Saite zuerst), null = nicht gespielt
+const CAGED = {
+  major: { C: { root: 0, f: [null,3,2,0,1,0] }, A: { root: 9, f: [null,0,2,2,2,0] }, G: { root: 7, f: [3,2,0,0,0,3] },
+           E: { root: 4, f: [0,2,2,1,0,0] },   D: { root: 2, f: [null,null,0,2,3,2] } },
+  minor: { C: { root: 0, f: [null,3,1,0,1,null] }, A: { root: 9, f: [null,0,2,2,1,0] }, G: { root: 7, f: [3,1,0,0,3,3] },
+           E: { root: 4, f: [0,2,2,0,0,0] },      D: { root: 2, f: [null,null,0,2,3,1] } }
+};
+const CAGED_ORDER = ['C','A','G','E','D'];
+function cagedSupported(tu) {
+  if (tu.length !== 6) return false;
+  const std = [5,5,5,4,5];
+  return std.every((d, i) => tu[i + 1] - tu[i] === d);
+}
+// Liefert [{shape, frets:[...], lo, hi}]
+function cagedShapes() {
+  const tu = currentTuning().n, N = S.frets;
+  if (!cagedSupported(tu)) return [];
+  const off = tu[0] - 40;
+  const out = [];
+  const shapes = S.cagedShape === 'all' ? CAGED_ORDER : [S.cagedShape];
+  for (const name of shapes) {
+    const sh = CAGED[S.cagedQual][name];
+    const base = mod(S.cagedRoot - (sh.root + off));
+    for (const shift of [base, base + 12, base + 24]) {
+      const frets = sh.f.map(x => x === null ? null : x + shift);
+      const used = frets.filter(x => x !== null);
+      if (Math.max(...used) > N) continue;
+      out.push({ shape: name, frets, lo: Math.min(...used), hi: Math.max(...used) });
+    }
+  }
+  return out.sort((a, b) => a.lo - b.lo);
+}
+
+// ---------- Griffbilder (Akkord-Voicings) ----------
+let voicingCache = { key: '', list: [] };
+function chordVoicings() {
+  const tu = currentTuning().n, NS = tu.length, N = S.frets;
+  const c = CHORDS[S.chordType], root = S.chordRoot;
+  const key = [tu.join(','), N, S.chordType, root].join('|');
+  if (voicingCache.key === key) return voicingCache.list;
+  const tones = [...new Set(c.t.map(([s]) => mod(root + s)))];
+  const toneSet = new Set(tones);
+  const fifth = mod(root + 7);
+  const optional = new Set();
+  if (tones.length >= 4 && toneSet.has(fifth)) optional.add(fifth);
+  const minPlayed = tones.length === 2 ? 2 : Math.min(NS, Math.max(3, NS - 2));
+  const found = new Map();
+
+  for (let lo = 1; lo <= Math.max(1, N - 3); lo++) {
+    const hi = Math.min(N, lo + 3);
+    const openOk = lo <= 4;
+    const opts = tu.map(o => {
+      const a = [];
+      if (openOk && toneSet.has(mod(o))) a.push(0);
+      for (let f = lo; f <= hi; f++) if (toneSet.has(mod(o + f))) a.push(f);
+      return a;
+    });
+    const cur = new Array(NS).fill(null);
+    // Phase: 0 = noch keine Saite gespielt, 1 = spielt, 2 = Rest stumm
+    const dfs = (s, phase) => {
+      if (s === NS) { evaluate(cur.slice()); return; }
+      if (phase === 0) {
+        cur[s] = null; dfs(s + 1, 0);
+        for (const f of opts[s]) if (mod(tu[s] + f) === root) { cur[s] = f; dfs(s + 1, 1); }
+      } else if (phase === 1) {
+        for (const f of opts[s]) { cur[s] = f; dfs(s + 1, 1); }
+        cur[s] = null; dfs(s + 1, 2);
+      } else { cur[s] = null; dfs(s + 1, 2); }
+      cur[s] = null;
+    };
+    dfs(0, 0);
+  }
+
+  function fingersFor(fr) {
+    const notes = fr.map((f, s) => [s, f]).filter(([, f]) => f !== null && f > 0);
+    if (!notes.length) return { count: 0, fingers: fr.map(() => null), barre: null };
+    const minF = Math.min(...notes.map(x => x[1]));
+    const atMin = notes.filter(x => x[1] === minF).map(x => x[0]);
+    let barre = null;
+    if (atMin.length >= 2) {
+      const a = Math.min(...atMin), b = Math.max(...atMin);
+      let ok = true;
+      for (let s = a; s <= b; s++) if (fr[s] === 0) ok = false;
+      if (ok) barre = { fret: minF, from: a, to: b };
+    }
+    const fingers = fr.map(() => null);
+    let next = 1;
+    let rest = notes;
+    if (barre) { atMin.forEach(s => { fingers[s] = 1; }); next = 2; rest = notes.filter(x => x[1] !== minF); }
+    rest.sort((x, y) => x[1] - y[1] || x[0] - y[0]).forEach(([s]) => { fingers[s] = next++; });
+    return { count: next - 1, fingers, barre };
+  }
+
+  function evaluate(fr) {
+    const played = fr.filter(f => f !== null);
+    if (played.length < minPlayed) return;
+    const pcs = new Set(fr.map((f, s) => f === null ? null : mod(tu[s] + f)).filter(x => x !== null));
+    for (const tn of tones) if (!pcs.has(tn) && !optional.has(tn)) return;
+    const fretted = played.filter(f => f > 0);
+    if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > 3) return;
+    const fg = fingersFor(fr);
+    if (fg.count > 4) return;
+    const k = fr.map(f => f === null ? 'x' : f).join('-');
+    if (found.has(k)) return;
+    const pos = fretted.length ? Math.min(...fretted) : 0;
+    const span = fretted.length ? Math.max(...fretted) - Math.min(...fretted) : 0;
+    const opens = played.filter(f => f === 0).length;
+    const score = -played.length * 3 + fg.count * 0.7 + span * 0.8 + pos * 0.12 - (pos <= 3 ? opens * 0.4 : 0)
+      + (pcs.size < tones.length ? 1.5 : 0);
+    found.set(k, { frets: fr, fingers: fg.fingers, barre: fg.barre, pos, score });
+  }
+
+  const all = [...found.values()].sort((a, b) => a.score - b.score);
+  const picked = [];
+  for (const v of all) {
+    if (picked.some(p => Math.abs(p.pos - v.pos) < 2)) continue;
+    picked.push(v);
+    if (picked.length >= 8) break;
+  }
+  picked.sort((a, b) => a.pos - b.pos);
+  voicingCache = { key, list: picked };
+  return picked;
+}
+function currentVoicing() {
+  if (!S.layers.chord || S.voicing === null || S.voicing === undefined) return null;
+  return chordVoicings()[S.voicing] || null;
+}
+
+function gripDiagram(v, active) {
+  const tu = currentTuning().n, NS = tu.length;
+  const gap = NS > 6 ? 12 : 14, rows = 5, rowH = 18;
+  const startFret = v.pos <= 2 ? 1 : v.pos;
+  const W = 22 + gap * (NS - 1) + 16, H = 26 + rows * rowH + 18;
+  const svgEl = document.createElementNS(SVGNS, 'svg');
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svgEl.setAttribute('width', W); svgEl.setAttribute('height', H);
+  svgEl.classList.add('grip');
+  if (active) svgEl.classList.add('active');
+  const x0 = 22, y0 = 24;
+  for (let r = 0; r <= rows; r++) el('line', { x1: x0, y1: y0 + r * rowH, x2: x0 + gap * (NS - 1), y2: y0 + r * rowH, class: r === 0 && startFret === 1 ? 'gNut' : 'gFret' }, svgEl);
+  for (let s = 0; s < NS; s++) el('line', { x1: x0 + s * gap, y1: y0, x2: x0 + s * gap, y2: y0 + rows * rowH, class: 'gStr' }, svgEl);
+  if (startFret > 1) el('text', { x: 10, y: y0 + rowH * 0.5 + 4, class: 'gPos' }, svgEl, startFret);
+  if (v.barre) {
+    const r = v.barre.fret - startFret;
+    el('rect', { x: x0 + v.barre.from * gap - 6, y: y0 + r * rowH + rowH / 2 - 6, width: (v.barre.to - v.barre.from) * gap + 12, height: 12, rx: 6, class: 'gBarre' }, svgEl);
+  }
+  v.frets.forEach((f, s) => {
+    const x = x0 + s * gap;
+    if (f === null) el('text', { x, y: y0 - 7, class: 'gMark' }, svgEl, '×');
+    else if (f === 0) el('circle', { cx: x, cy: y0 - 11, r: 4, class: 'gOpen' }, svgEl);
+    else {
+      const y = y0 + (f - startFret) * rowH + rowH / 2;
+      const isRoot = mod(tu[s] + f) === S.chordRoot;
+      el('circle', { cx: x, cy: y, r: 6.5, class: 'gDot' + (isRoot ? ' root' : '') }, svgEl);
+      if (v.fingers[s]) el('text', { x, y: y + 0.5, class: 'gFinger' }, svgEl, v.fingers[s]);
+    }
+    const name = f === null ? '' : nn(tu[s] + f);
+    el('text', { x, y: H - 4, class: 'gNote' }, svgEl, name);
+  });
+  return svgEl;
+}
+
+function strum(v) {
+  const tu = currentTuning().n;
+  let d = 0;
+  v.frets.forEach((f, s) => { if (f !== null) { setTimeout(() => pluck(tu[s] + f), d); d += 35; } });
+}
+
 // ---------- Ebenen ----------
 function computeLayers() {
   const L = [];
+  const v = currentVoicing();
+  if (v) {
+    L.push({ key: 'grip', root: S.chordRoot, has: (s, f) => v.frets[s] === f,
+      label: pc => (CHORDS[S.chordType].t.find(([x]) => mod(S.chordRoot + x) === pc) || [0, ''])[1] });
+  }
   if (S.layers.chord) {
     const c = CHORDS[S.chordType];
     const map = new Map(c.t.map(([s, l]) => [mod(S.chordRoot + s), l]));
     L.push({ key: 'chord', root: S.chordRoot, has: (s, f, pc) => map.has(pc), label: pc => map.get(pc) });
+  }
+  if (S.layers.caged) {
+    const shapes = cagedShapes();
+    const pts = new Set();
+    shapes.forEach(sh => sh.frets.forEach((f, s) => { if (f !== null) pts.add(s + ':' + f); }));
+    const third = S.cagedQual === 'major' ? 4 : 3;
+    const lab = { 0: '1', [third]: third === 4 ? '3' : '♭3', 7: '5' };
+    L.push({ key: 'caged', root: S.cagedRoot, has: (s, f) => pts.has(s + ':' + f), label: pc => lab[mod(pc - S.cagedRoot)] || '' });
   }
   if (S.layers.penta) {
     const p = PENTAS[S.pentaType];
@@ -267,20 +460,23 @@ function render() {
 
   const availW = Math.max(280, wrap.clientWidth || window.innerWidth);
   const openSpace = 42;
+  const shapes = S.layers.caged ? cagedShapes() : [];
+  const bandPad = shapes.length ? 18 : 0;
   let strGap, neckLen, alongStart, crossStart;
   if (vert) {
     strGap = Math.max(34, Math.min(62, (availW - 34) / NS));
     neckLen = Math.max(N * 50, 480);
+    strGap = Math.max(34, Math.min(62, (availW - 34 - bandPad) / NS));
     alongStart = 24; crossStart = 26 + strGap / 2;
   } else {
     strGap = 38;
     alongStart = 30;
     neckLen = Math.max(availW - alongStart - openSpace - 14, N * 50);
-    crossStart = 6 + strGap / 2;
+    crossStart = 6 + bandPad + strGap / 2;
   }
   const crossLen = (NS - 1) * strGap;
   const alongTotal = alongStart + openSpace + neckLen + 14;
-  const crossTotal = crossStart + crossLen + strGap / 2 + (vert ? 6 : 24);
+  const crossTotal = crossStart + crossLen + strGap / 2 + (vert ? 6 + bandPad : 24);
   const W = vert ? crossTotal : alongTotal;
   const H = vert ? alongTotal : crossTotal;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -308,6 +504,16 @@ function render() {
 
   // Holz
   rectAB(along(0), -0.5, along(N), NS - 0.5, { class: 'wood', rx: 3 });
+  // CAGED-Bereiche
+  shapes.forEach((sh, i) => {
+    const a1 = sh.lo === 0 ? 0 : along(sh.lo - 1), a2 = along(sh.hi);
+    rectAB(a1, -0.5, a2, NS - 0.5, { class: `band band-${sh.shape}` });
+    const am = (a1 + a2) / 2;
+    let x, y;
+    if (vert) { const p = P(am, NS - 1); x = p[0] + (flipCross ? -1 : 1) * (strGap / 2 + 10); y = p[1] + 5; }
+    else { const p = P(am, 0); x = p[0]; y = p[1] - strGap / 2 - 5; }
+    el('text', { x, y, class: `bandTxt bt-${sh.shape}` }, svg, sh.shape);
+  });
   // Einlagen
   const single = [3,5,7,9,15,17,19,21];
   for (let f = 1; f <= N; f++) {
@@ -338,6 +544,12 @@ function render() {
 
   // Punkte
   const layers = computeLayers();
+  const voicing = currentVoicing();
+  if (voicing) voicing.frets.forEach((f, s) => {
+    if (f !== null) return;
+    const [x, y] = P(mid(0), strRow(s));
+    el('text', { x, y, class: 'mute' }, svg, '×');
+  });
   const fw = along(N) - along(N - 1);
   const r = Math.max(9, Math.min(15, strGap * 0.4, fw * 0.42));
   for (let s = 0; s < NS; s++) {
@@ -350,10 +562,11 @@ function render() {
       const [x, y] = P(mid(f), b);
       const top = hits[0];
       const isRoot = top.root !== null && pc === top.root;
-      const g = el('g', { class: `dot L-${top.key}${isRoot ? ' root' : ''}`, 'data-s': s, 'data-f': f }, svg);
+      const faded = voicing && top.key === 'chord';
+      const g = el('g', { class: `dot L-${top.key}${isRoot ? ' root' : ''}${faded ? ' faded' : ''}`, 'data-s': s, 'data-f': f }, svg);
       if (hits[1]) el('circle', { cx: x, cy: y, r: r + 2.5, class: `ring R-${hits[1].key}` }, g);
       el('circle', { cx: x, cy: y, r: top.key === 'notes' && !isRoot ? r * 0.9 : r, class: 'fill' }, g);
-      const label = S.labels === 'interval' && top.key !== 'notes' ? top.label(pc) : nn(pc);
+      const label = S.labels === 'interval' && top.key !== 'notes' ? (top.label(pc) || nn(pc)) : nn(pc);
       el('text', { x, y, class: 'dotTxt' + (label.length > 2 ? ' tiny' : '') }, g, label);
     }
   }
@@ -382,6 +595,29 @@ function renderInfo(layers) {
   if (S.layers.chord) {
     const c = CHORDS[S.chordType];
     add('chord', `${nn(S.chordRoot)}${c.sym} – ${c[S.lang]}`, c.t.map(x => nn(S.chordRoot + x[0])), c.t.map(x => x[1]));
+    const list = chordVoicings();
+    const wrapG = document.createElement('div'); wrapG.className = 'infoItem';
+    const h = document.createElement('h4'); h.textContent = t('grips'); wrapG.appendChild(h);
+    const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = list.length ? t('gripHint') : t('noGrips'); wrapG.appendChild(hint);
+    const row = document.createElement('div'); row.className = 'grips';
+    list.forEach((v, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gripBtn' + (S.voicing === i ? ' on' : '');
+      b.setAttribute('aria-label', `${t('grips')} ${i + 1}`);
+      b.appendChild(gripDiagram(v, S.voicing === i));
+      b.addEventListener('click', () => { S.voicing = S.voicing === i ? null : i; if (S.voicing !== null) strum(v); save(); render(); });
+      row.appendChild(b);
+    });
+    wrapG.appendChild(row); box.appendChild(wrapG);
+  }
+  if (S.layers.caged) {
+    const third = S.cagedQual === 'major' ? 4 : 3;
+    const title = `${nn(S.cagedRoot)} ${t(S.cagedQual)} – CAGED`;
+    const shapes = cagedShapes();
+    add('caged', title, [0, third, 7].map(i => nn(S.cagedRoot + i)), ['1', third === 4 ? '3' : '♭3', '5']);
+    const p = document.createElement('p');
+    if (!cagedSupported(currentTuning().n)) { p.className = 'hint'; p.textContent = t('cagedNA'); }
+    else p.textContent = `${t('cagedShapes')}: ` + shapes.map(sh => `${sh.shape} (${sh.lo === sh.hi ? sh.lo : sh.lo + '–' + sh.hi})`).join(' · ');
+    box.lastChild.appendChild(p);
   }
   if (S.layers.penta) {
     const p = PENTAS[S.pentaType];
@@ -447,6 +683,11 @@ function buildControls() {
   $('#optsPenta').hidden = !S.layers.penta;
   $('#optsChord').hidden = !S.layers.chord;
   $('#optsNotes').hidden = !S.layers.notes;
+  $('#optsCaged').hidden = !S.layers.caged;
+  fillSelect($('#cagedRoot'), roots, S.cagedRoot);
+  fillSelect($('#cagedQual'), [['major', t('major')], ['minor', t('minor')]], S.cagedQual);
+  fillSelect($('#cagedShape'), [['all', t('allShapes')]].concat(CAGED_ORDER.map(x => [x, S.lang === 'de' ? `${x}${t('shapeName')}` : `${x}${t('shapeName')}`])), S.cagedShape);
+  $('#appVersion').textContent = APP_VERSION;
 
   $('#setLang').value = S.lang;
   $('#setAcc').value = S.acc;
@@ -474,6 +715,10 @@ bind('#pentaType', 'pentaType');
 bind('#pentaBox', 'pentaBox');
 bind('#chordRoot', 'chordRoot', true);
 bind('#chordType', 'chordType');
+['#chordRoot', '#chordType', '#tuning', '#setFrets'].forEach(id => $(id).addEventListener('change', () => { S.voicing = null; }, true));
+bind('#cagedRoot', 'cagedRoot', true);
+bind('#cagedQual', 'cagedQual');
+bind('#cagedShape', 'cagedShape');
 bind('#noteFocus', 'noteFocus');
 bind('#setLang', 'lang');
 bind('#setAcc', 'acc');

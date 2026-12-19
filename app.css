@@ -88,3 +88,34 @@ details > * + * { margin-top: 10px; }
 #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   background: #000c; border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; transition: .2s; z-index: 20; white-space: nowrap; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 1.1: CAGED, Griffbilder, Version */
+:root { --c-caged: #9b5de5; --c-root-caged: #5f2aa8; --c-grip: #f4c542; }
+.sw-caged { background: var(--c-caged); }
+.toggles { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 560px) { .toggle { font-size: .88rem; gap: 6px; padding: 6px; } .toggles { grid-template-columns: repeat(6, 1fr); } .toggle { grid-column: span 2; } .toggle:nth-child(4), .toggle:nth-child(5) { grid-column: span 3; } }
+#board .L-caged .fill { fill: var(--c-caged); } #board .L-caged.root .fill { fill: var(--c-root-caged); stroke: #e0c8ff; stroke-width: 2; }
+#board .R-caged { stroke: var(--c-caged); }
+#board .L-grip .fill { fill: var(--c-grip); stroke: #fff; stroke-width: 2; } #board .L-grip .dotTxt { fill: #1b130b; }
+#board .L-grip.root .fill { fill: #ff8a2a; }
+#board .R-grip { stroke: var(--c-grip); }
+#board .dot.faded { opacity: .3; }
+#board .mute { fill: #ff6b5a; font-size: 18px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+#board .band { opacity: .16; }
+#board .band-C { fill: #ff5c5c; } #board .band-A { fill: #ffb347; } #board .band-G { fill: #f9f871; } #board .band-E { fill: #5cd67a; } #board .band-D { fill: #5ca8ff; }
+#board .bandTxt { font-size: 14px; font-weight: 800; text-anchor: middle; }
+#board .bt-C { fill: #ff7b7b; } #board .bt-A { fill: #ffbe5c; } #board .bt-G { fill: #f9f871; } #board .bt-E { fill: #6fe08b; } #board .bt-D { fill: #79b8ff; }
+.infoItem h4 { margin: 8px 0 2px; font-size: 1rem; }
+.grips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px; -webkit-overflow-scrolling: touch; }
+.gripBtn { flex: none; padding: 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+.gripBtn.on { border-color: var(--c-grip); box-shadow: inset 0 0 0 1px var(--c-grip); background: #3a321a; }
+.grip .gFret { stroke: #8f8578; stroke-width: 1; } .grip .gNut { stroke: #efe6d6; stroke-width: 4; }
+.grip .gStr { stroke: #cfc6ba; stroke-width: 1; }
+.grip .gDot { fill: var(--c-chord); } .grip .gDot.root { fill: var(--c-root-chord); }
+.grip .gBarre { fill: var(--c-chord); opacity: .85; }
+.grip .gOpen { fill: none; stroke: #e8e0d4; stroke-width: 1.5; }
+.grip .gMark { fill: #ff6b5a; font-size: 13px; text-anchor: middle; font-weight: 700; }
+.grip .gFinger { fill: #fff; font-size: 9px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.grip .gPos { fill: var(--text); font-size: 10px; text-anchor: middle; font-weight: 700; }
+.grip .gNote { fill: var(--muted); font-size: 9px; text-anchor: middle; }
+.version { margin: 4px 0 0; color: var(--muted); font-size: .9rem; text-align: center; }

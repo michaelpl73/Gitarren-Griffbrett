@@ -1,5 +1,7 @@
 # Gitarren-Griffbrett
 
+Aktuelle Version: **1.1** (steht in der App unter Einstellungen)
+
 Web-App (PWA) für das Gitarren-Griffbrett, optimiert für Android-Handys.
 
 **App öffnen:** https://michaelpl73.github.io/Gitarren-Griffbrett/
@@ -10,7 +12,8 @@ Web-App (PWA) für das Gitarren-Griffbrett, optimiert für Android-Handys.
   - **Alle Noten** (optional nur eine bestimmte Note hervorheben)
   - **Tonleiter** in jeder Tonart (Dur, Moll, harmonisch/melodisch Moll, alle Kirchentonarten, Blues u. a.)
   - **Pentatonik** Dur und Moll (auch mit Blue Note), ganzes Griffbrett oder Box 1–5
-  - **Akkord** mit seinen Tönen und Intervallen (Dur, Moll, 7, maj7, m7, sus, add9, dim, aug u. a.)
+  - **Akkord** mit seinen Tönen und Intervallen (Dur, Moll, 7, maj7, m7, sus, add9, dim, aug u. a.) und **Griffbildern** in mehreren Lagen (antippen zeigt den Griff auf dem Griffbrett)
+  - **CAGED**: C-, A-, G-, E- und D-Form für Dur und Moll, einzeln oder alle zusammen
 - Alle gängigen Stimmungen: Standard E, Drop D, E♭, D-Standard, Drop C/C♯/H, DADGAD, Open G/D/E/A/C, 7- und 8-Saiter, Bass, Ukulele
 - Eigene Stimmungen anlegen (Einstellungen)
 - Einstellungen: Sprache Deutsch (mit H) oder Englisch (mit B), Vorzeichen, Notennamen oder Intervalle, Ton beim Antippen
@@ -21,3 +24,9 @@ Link in Chrome öffnen, dann Menü ⋮ > „App installieren“ bzw. „Zum Star
 
 ## GitHub Pages
 Settings > Pages > Source „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
+
+## Versionen
+- **1.1**: Griffbilder für Akkorde, CAGED-System, Versionsanzeige in den Einstellungen
+- 1.0: Griffbrett mit Noten, Tonleitern, Pentatoniken, Akkorden, Stimmungen, Einstellungen DE/EN
+
+Bei jeder neuen Version wird `APP_VERSION` in `app.js`, `?v=` in `index.html` und `CACHE` in `service-worker.js` erhöht.
