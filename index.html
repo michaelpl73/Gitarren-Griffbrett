@@ -1,10 +1,127 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17120e"><meta name="description" content="Interaktives Gitarren-Griffbrett mit Lernmodus, Übungen und Favoriten"><link rel="manifest" href="manifest.json"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>Gitarren-Griffbrett</title><link rel="stylesheet" href="app.css"></head>
-<body><header><div class="brand"><img src="icons/icon-192.png" alt=""><div><b>Gitarren-Griffbrett</b><small>Lernen, üben, nachschlagen</small></div></div><button id="install" hidden>App installieren</button></header>
-<nav aria-label="Bereiche"><button class="tab active" data-view="board">Griffbrett</button><button class="tab" data-view="learn">Lernmodus</button><button class="tab" data-view="practice">Übungen</button><button class="tab" data-view="favorites">Favoriten</button></nav>
-<main>
-<section id="board" class="view active"><div class="card controls"><label>Grundton<select id="root"></select></label><label>Anzeige<select id="mode"><option value="scale">Tonleiter</option><option value="penta">Pentatonik</option><option value="chord">Akkord</option><option value="note">Einzelton</option></select></label><label id="typeWrap">Typ<select id="type"></select></label><label>Stimmung<select id="tuning"><option>Standard</option><option>Drop D</option><option>Halbton tiefer</option></select></label><label>Beschriftung<select id="labels"><option value="note">Noten</option><option value="interval">Intervalle</option></select></label><button id="saveFav">★ Favorit speichern</button></div><div class="boardScroll"><div id="fretboard" class="fretboard" aria-label="Gitarren-Griffbrett"></div></div><div id="summary" class="card"></div></section>
-<section id="learn" class="view"><div class="card"><h2>Noten auf dem Griffbrett erkennen</h2><p id="question">Starte eine neue Aufgabe.</p><div id="answers" class="answers"></div><p id="feedback" aria-live="polite"></p><button id="newQuestion">Neue Aufgabe</button><div class="score">Richtig: <b id="correct">0</b> · Versuche: <b id="tries">0</b></div></div></section>
-<section id="practice" class="view"><div class="card"><h2>Übungsprogramme</h2><div class="programs"><button data-plan="notes">Noten-Finder</button><button data-plan="scale">Tonleiter in drei Schritten</button><button data-plan="chords">Akkordwechsel</button></div><div id="plan"></div></div></section>
-<section id="favorites" class="view"><div class="card"><h2>Meine Favoriten</h2><p>Gespeicherte Tonleitern, Pentatoniken, Akkorde und Einzelnoten.</p><div id="favList"></div></div></section>
-</main><footer><span id="status">Online</span><span>Funktioniert nach dem ersten Laden auch offline</span></footer><script src="app.js"></script></body></html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1a1410">
+  <meta name="description" content="Gitarren-Griffbrett: Noten, Tonleitern, Akkorde und Pentatoniken in allen gängigen Stimmungen">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>Gitarren-Griffbrett</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="32" height="32">
+      <b data-i18n="appName">Gitarren-Griffbrett</b>
+    </div>
+    <div class="topActions">
+      <button id="installBtn" class="btn small" hidden data-i18n="install">Installieren</button>
+      <button id="settingsBtn" class="iconBtn" aria-label="Einstellungen" data-i18n-aria="settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="row">
+        <label class="field grow">
+          <span data-i18n="tuning">Stimmung</span>
+          <select id="tuning"></select>
+        </label>
+      </div>
+
+      <div class="toggles" role="group">
+        <button class="toggle" data-layer="notes" aria-pressed="false"><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></button>
+        <button class="toggle" data-layer="scale" aria-pressed="false"><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></button>
+        <button class="toggle" data-layer="penta" aria-pressed="false"><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></button>
+        <button class="toggle" data-layer="chord" aria-pressed="false"><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></button>
+      </div>
+
+      <div class="opts" id="optsScale" hidden>
+        <label class="field"><span data-i18n="key">Tonart</span><select id="scaleRoot" class="rootSel"></select></label>
+        <label class="field grow"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
+      </div>
+      <div class="opts" id="optsPenta" hidden>
+        <label class="field"><span data-i18n="key">Tonart</span><select id="pentaRoot" class="rootSel"></select></label>
+        <label class="field grow"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
+        <label class="field"><span data-i18n="position">Position</span><select id="pentaBox"></select></label>
+      </div>
+      <div class="opts" id="optsChord" hidden>
+        <label class="field"><span data-i18n="root">Grundton</span><select id="chordRoot" class="rootSel"></select></label>
+        <label class="field grow"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
+      </div>
+      <div class="opts" id="optsNotes" hidden>
+        <label class="field grow"><span data-i18n="highlightNote">Note hervorheben</span><select id="noteFocus"></select></label>
+      </div>
+    </section>
+
+    <section class="boardWrap" id="boardWrap">
+      <svg id="board" role="img" aria-label="Griffbrett"></svg>
+    </section>
+
+    <section class="panel" id="info"></section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="dlg">
+      <h2 data-i18n="settings">Einstellungen</h2>
+
+      <label class="field"><span data-i18n="language">Sprache</span>
+        <select id="setLang">
+          <option value="de">Deutsch (H)</option>
+          <option value="en">English (B)</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="accidentals">Vorzeichen</span>
+        <select id="setAcc">
+          <option value="auto" data-i18n="accAuto">Automatisch</option>
+          <option value="sharp" data-i18n="accSharp">Kreuz (♯)</option>
+          <option value="flat" data-i18n="accFlat">B / Be (♭)</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="labels">Beschriftung</span>
+        <select id="setLabels">
+          <option value="note" data-i18n="labNote">Notennamen</option>
+          <option value="interval" data-i18n="labInterval">Intervalle</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="frets">Anzahl Bünde</span>
+        <select id="setFrets">
+          <option>12</option><option>15</option><option>17</option><option>19</option><option>21</option><option>22</option><option>24</option>
+        </select>
+      </label>
+      <label class="field"><span data-i18n="orientation">Ausrichtung</span>
+        <select id="setOrient">
+          <option value="auto" data-i18n="orAuto">Automatisch</option>
+          <option value="h" data-i18n="orH">Waagerecht</option>
+          <option value="v" data-i18n="orV">Senkrecht</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="setLefty"> <span data-i18n="lefty">Linkshänder</span></label>
+      <label class="check"><input type="checkbox" id="setSound"> <span data-i18n="sound">Ton beim Antippen</span></label>
+
+      <h3 data-i18n="customTunings">Eigene Stimmungen</h3>
+      <div id="customList"></div>
+      <details id="customEditor">
+        <summary data-i18n="addTuning">+ Neue Stimmung anlegen</summary>
+        <label class="field"><span data-i18n="name">Name</span><input id="ctName" maxlength="30"></label>
+        <label class="field"><span data-i18n="strings">Saiten</span>
+          <select id="ctCount"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select>
+        </label>
+        <p class="hint" data-i18n="ctHint">Von der tiefsten zur höchsten Saite:</p>
+        <div id="ctStrings" class="ctStrings"></div>
+        <button type="button" class="btn" id="ctSave" data-i18n="save">Speichern</button>
+      </details>
+
+      <div class="dlgFoot">
+        <button class="btn primary" value="close" data-i18n="close">Fertig</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
