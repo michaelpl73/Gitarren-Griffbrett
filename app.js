@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -105,7 +105,7 @@ const T = {
     quality: 'Tongeschlecht', major: 'Dur', minor: 'Moll', shape: 'Form', allShapes: 'Alle 5 Formen', shapeName: '-Form',
     version: 'Version', grips: 'Griffbilder', gripHint: 'Antippen zeigt den Griff auf dem Griffbrett, nochmal antippen blendet ihn aus.',
     noGrips: 'Für diesen Akkord wurde in dieser Stimmung kein spielbarer Griff gefunden.', cagedNA: 'CAGED gibt es nur für 6-saitige Stimmungen mit Standard-Abständen (z. B. Standard E, E♭, D-Standard).',
-    frets2: 'Bund', cagedShapes: 'Formen'
+    frets2: 'Bund', cagedShapes: 'Formen', checkUpdate: 'Nach Updates suchen', updating: 'Neue Version wird geladen:', upToDate: 'Du hast die neueste Version', offline: 'Keine Verbindung'
   },
   en: {
     appName: 'Guitar Fretboard', install: 'Install', settings: 'Settings', tuning: 'Tuning',
@@ -123,7 +123,7 @@ const T = {
     quality: 'Quality', major: 'Major', minor: 'Minor', shape: 'Shape', allShapes: 'All 5 shapes', shapeName: ' shape',
     version: 'Version', grips: 'Chord shapes', gripHint: 'Tap to show the shape on the fretboard, tap again to hide it.',
     noGrips: 'No playable shape found for this chord in this tuning.', cagedNA: 'CAGED is only available for 6-string tunings with standard intervals (e.g. Standard E, E♭, D Standard).',
-    frets2: 'fret', cagedShapes: 'Shapes'
+    frets2: 'fret', cagedShapes: 'Shapes', checkUpdate: 'Check for updates', updating: 'Loading new version:', upToDate: 'You have the latest version', offline: 'No connection'
   }
 };
 
@@ -832,7 +832,46 @@ $('#installBtn').addEventListener('click', async () => {
   deferredPrompt = null; $('#installBtn').hidden = true;
 });
 addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(() => {}));
+// ---------- Automatische Updates ----------
+let swReg = null;
+async function hardReload() {
+  try { (await navigator.serviceWorker?.getRegistrations?.() || []).forEach(r => r.unregister()); } catch {}
+  try { (await caches.keys()).forEach(k => caches.delete(k)); } catch {}
+  location.reload();
+}
+async function checkForUpdate(manual) {
+  try { if (swReg) await swReg.update(); } catch {}
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const { version } = await res.json();
+    if (version && version !== APP_VERSION) {
+      // Schutz gegen Endlosschleife: pro Zielversion nur einmal automatisch
+      const k = 'gg-reloaded-for';
+      if (manual || sessionStorage.getItem(k) !== version) {
+        sessionStorage.setItem(k, version);
+        toast(t('updating') + ' ' + version);
+        setTimeout(hardReload, 600);
+        return;
+      }
+    }
+    if (manual) toast(t('upToDate') + ' (' + APP_VERSION + ')');
+  } catch { if (manual) toast(t('offline')); }
+}
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+  addEventListener('load', async () => {
+    try { swReg = await navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' }); } catch {}
+    checkForUpdate(false);
+  });
+}
+// Installierte App kommt aus dem Hintergrund zurück: nach Update sehen
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(false); });
+setInterval(() => checkForUpdate(false), 30 * 60 * 1000);
+$('#updateBtn').addEventListener('click', () => checkForUpdate(true));
 
 buildControls();
 render();
