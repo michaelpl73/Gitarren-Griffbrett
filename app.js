@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -94,7 +94,7 @@ const T = {
     layerNotes: 'Alle Noten', layerScale: 'Tonleiter', layerPenta: 'Pentatonik', layerChord: 'Akkord',
     key: 'Tonart', scale: 'Tonleiter', pentatonic: 'Pentatonik', position: 'Position', root: 'Grundton', chord: 'Akkord',
     highlightNote: 'Note hervorheben', allNotes: 'Alle', allPos: 'Ganzes Griffbrett', box: 'Box',
-    language: 'Sprache', accidentals: 'Vorzeichen', accAuto: 'Automatisch (nach Tonart)', accSharp: 'Kreuz (♯)', accFlat: 'Be (♭)',
+    language: 'Sprache', accidentals: 'Vorzeichen', accAuto: 'Nach Tonart', accSharp: 'Kreuz (♯)', accFlat: 'Be (♭)',
     labels: 'Beschriftung', labNote: 'Notennamen', labInterval: 'Intervalle', frets: 'Anzahl Bünde',
     orientation: 'Ausrichtung', orAuto: 'Automatisch', orH: 'Waagerecht', orV: 'Senkrecht',
     lefty: 'Linkshänder', sound: 'Ton beim Antippen', customTunings: 'Eigene Stimmungen',
@@ -106,14 +106,14 @@ const T = {
     version: 'Version', grips: 'Griffbilder', gripHint: 'Antippen zeigt den Griff auf dem Griffbrett, nochmal antippen blendet ihn aus.',
     noGrips: 'Für diesen Akkord wurde in dieser Stimmung kein spielbarer Griff gefunden.', cagedNA: 'CAGED gibt es nur für 6-saitige Stimmungen mit Standard-Abständen (z. B. Standard E, E♭, D-Standard).',
     frets2: 'Bund', cagedShapes: 'Formen', checkUpdate: 'Nach Updates suchen', updating: 'Neue Version wird geladen:', upToDate: 'Du hast die neueste Version', offline: 'Keine Verbindung. Prüfe das Internet und versuche es noch einmal.',
-    all: 'Alle', wholeNeck: 'Ganz', undo: 'Rückgängig', deleted: 'gelöscht', saved: 'gespeichert und ausgewählt', layers: 'Anzeige auf dem Griffbrett', muted: 'stumm'
+    all: 'Alle', wholeNeck: 'Ganz', wholeNeckLong: 'auf dem ganzen Griffbrett', undo: 'Rückgängig', deleted: 'gelöscht', saved: 'gespeichert und ausgewählt', layers: 'Anzeige auf dem Griffbrett', muted: 'stumm'
   },
   en: {
     appName: 'Guitar Fretboard', install: 'Install', settings: 'Settings', tuning: 'Tuning',
     layerNotes: 'All notes', layerScale: 'Scale', layerPenta: 'Pentatonic', layerChord: 'Chord',
     key: 'Key', scale: 'Scale', pentatonic: 'Pentatonic', position: 'Position', root: 'Root', chord: 'Chord',
     highlightNote: 'Highlight note', allNotes: 'All', allPos: 'Whole neck', box: 'Box',
-    language: 'Language', accidentals: 'Accidentals', accAuto: 'Automatic (by key)', accSharp: 'Sharps (♯)', accFlat: 'Flats (♭)',
+    language: 'Language', accidentals: 'Accidentals', accAuto: 'By key', accSharp: 'Sharps (♯)', accFlat: 'Flats (♭)',
     labels: 'Labels', labNote: 'Note names', labInterval: 'Intervals', frets: 'Number of frets',
     orientation: 'Orientation', orAuto: 'Automatic', orH: 'Horizontal', orV: 'Vertical',
     lefty: 'Left-handed', sound: 'Play sound on tap', customTunings: 'Custom tunings',
@@ -125,7 +125,7 @@ const T = {
     version: 'Version', grips: 'Chord shapes', gripHint: 'Tap to show the shape on the fretboard, tap again to hide it.',
     noGrips: 'No playable shape found for this chord in this tuning.', cagedNA: 'CAGED is only available for 6-string tunings with standard intervals (e.g. Standard E, E♭, D Standard).',
     frets2: 'fret', cagedShapes: 'Shapes', checkUpdate: 'Check for updates', updating: 'Loading new version:', upToDate: 'You have the latest version', offline: 'No connection. Check your internet and try again.',
-    all: 'All', wholeNeck: 'All', undo: 'Undo', deleted: 'deleted', saved: 'saved and selected', layers: 'Shown on the fretboard', muted: 'muted'
+    all: 'All', wholeNeck: 'All', wholeNeckLong: 'across the whole neck', undo: 'Undo', deleted: 'deleted', saved: 'saved and selected', layers: 'Shown on the fretboard', muted: 'muted'
   }
 };
 
@@ -468,7 +468,15 @@ function render() {
   const availW = Math.max(280, wrap.clientWidth || window.innerWidth);
   const openSpace = 42;
   const shapes = S.layers.caged ? cagedShapes() : [];
-  const bandPad = shapes.length ? 18 : 0;
+  // Klammern je CAGED-Form, überlappende Formen kommen in die zweite Reihe
+  const rowEnd = [];
+  const brackets = shapes.map(sh => {
+    let row = rowEnd.findIndex(end => sh.lo >= end);
+    if (row < 0) row = rowEnd.length;
+    rowEnd[row] = sh.hi;
+    return { ...sh, row };
+  });
+  const bandPad = brackets.length ? 6 + rowEnd.length * 16 : 0;
   let strGap, neckLen, alongStart, crossStart;
   if (vert) {
     strGap = Math.max(34, Math.min(62, (availW - 34) / NS));
@@ -525,25 +533,27 @@ function render() {
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < NS * 14; i++) {
-    const a1 = along(0) + rnd() * neckLen * 0.9, len = 60 + rnd() * 260;
-    const b = -0.45 + rnd() * (NS - 0.1), drift = (rnd() - 0.5) * 0.12;
+    const a1 = along(0) + rnd() * neckLen * 0.9, len = 160 + rnd() * 520;
+    const b = -0.45 + rnd() * (NS - 0.1), drift = (rnd() - 0.5) * 0.08;
     line(a1, b, Math.min(a1 + len, along(N) + 14), Math.min(NS - 0.5, Math.max(-0.5, b + drift)),
-      rnd() > 0.35 ? 'grain dark' : 'grain light', { 'stroke-width': (0.5 + rnd() * 0.9).toFixed(2) });
+      rnd() > 0.35 ? 'grain dark' : 'grain light', { 'stroke-width': (0.4 + rnd() * 0.6).toFixed(2) });
   }
   // CAGED-Bereiche
-  shapes.forEach((sh, i) => {
-    const a1 = sh.lo === 0 ? 0 : along(sh.lo - 1), a2 = along(sh.hi);
-    rectAB(a1, -0.5, a2, NS - 0.5, { class: `band band-${sh.shape}` });
-    const am = (a1 + a2) / 2;
-    let x, y;
-    if (vert) { const p = P(am, NS - 1); x = p[0] + (flipCross ? -1 : 1) * (strGap / 2 + 10); y = p[1] + 5; }
-    else { const p = P(am, 0); x = p[0]; y = p[1] - strGap / 2 - 5; }
-    el('text', { x, y, class: `bandTxt bt-${sh.shape}` }, svg, sh.shape);
+  brackets.forEach(({ shape, lo, hi, row }) => {
+    const a1 = mid(lo) + 4, a2 = mid(hi) - 4, am = (a1 + a2) / 2;
+    const out = strGap / 2 + 10 + row * 16;                       // Abstand von der Randsaite
+    const at = a => { const [x, y] = P(a, vert && !flipCross ? NS - 1 : 0); return vert ? [x + out, y] : [x, y - out]; };
+    const tick = vert ? [-5, 0] : [0, 5];
+    const [x1, y1] = at(a1), [x2, y2] = at(a2), [xm, ym] = at(am);
+    const gapX = vert ? 0 : 9 * Math.sign(x2 - x1), gapY = vert ? 9 : 0;
+    el('path', { class: 'bracket', d: `M${x1 + tick[0]} ${y1 + tick[1]}L${x1} ${y1}L${xm - gapX} ${ym - gapY}M${xm + gapX} ${ym + gapY}L${x2} ${y2}L${x2 + tick[0]} ${y2 + tick[1]}` }, svg);
+    el('text', { x: xm, y: ym + 4.5, class: 'bandTxt' }, svg, shape);
   });
   // Einlagen
+  const inlay12 = Math.floor((NS - 1) * 0.24) + 0.5; // zwischen zwei Saiten, damit keine Note sie verdeckt
   const single = [3,5,7,9,15,17,19,21];
   for (let f = 1; f <= N; f++) {
-    const spots = f % 12 === 0 ? [(NS - 1) * 0.25, (NS - 1) * 0.75] : single.includes(f) ? [(NS - 1) / 2] : [];
+    const spots = f % 12 === 0 ? [inlay12, NS - 1 - inlay12] : single.includes(f) ? [(NS - 1) / 2] : [];
     spots.forEach(b => { const [x, y] = P(mid(f), b); el('circle', { cx: x, cy: y, r: 4.5, class: 'inlay', fill: 'url(#gPearl)' }, svg); });
   }
   // Bundstäbchen
@@ -590,6 +600,7 @@ function render() {
       rectAB(f === 0 ? 0 : along(f - 1), b - 0.5, f === 0 ? openSpace : along(f), b + 0.5, { class: 'hit', 'data-s': s, 'data-f': f });
       const hits = layers.filter(L => L.has(s, f, pc));
       if (!hits.length) continue;
+      if (voicing && f === 0 && voicing.frets[s] === null) continue; // hier steht schon das × für „stumm“
       const [x, y] = P(mid(f), b);
       const top = hits[0];
       const isRoot = top.root !== null && pc === top.root;
@@ -602,6 +613,7 @@ function render() {
     }
   }
   svg.setAttribute('aria-label', boardSummary());
+  renderHeads();
   renderInfo(layers);
   edgeFade();
 }
@@ -642,6 +654,20 @@ function toneTable(root, semis, ivs) {
   return wrap;
 }
 const hintP = text => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = text; return p; };
+
+// Überschrift je Ebene: Grundton wie auf dem Griffbrett (Perlmutt mit Ring in der Farbe der Ebene) und was gerade zu sehen ist
+function renderHeads() {
+  const head = (id, layer, root, text) => {
+    const disc = document.createElement('i'); disc.className = `disc sw-${layer}`;
+    if (root === null) disc.classList.add('plain'); else disc.textContent = nn(root);
+    $(id).replaceChildren(disc, ' ' + text);
+  };
+  head('#headScale', 'scale', S.scaleRoot, SCALES[S.scaleType][S.lang]);
+  head('#headPenta', 'penta', S.pentaRoot, PENTAS[S.pentaType][S.lang] + (S.pentaBox === 'all' ? '' : `, ${t('box')} ${+S.pentaBox + 1}`));
+  head('#headChord', 'chord', S.chordRoot, CHORDS[S.chordType][S.lang]);
+  head('#headCaged', 'caged', S.cagedRoot, `${t(S.cagedQual)}, ${S.cagedShape === 'all' ? 'CAGED' : S.cagedShape + t('shapeName')}`);
+  head('#headNotes', 'notes', S.noteFocus === 'all' ? null : +S.noteFocus, S.noteFocus === 'all' ? t('layerNotes') : t('wholeNeckLong'));
+}
 
 function renderInfo(layers) {
   $('#empty').hidden = layers.length > 0;
@@ -723,12 +749,16 @@ function chips(id, label) {
   [...sel.options].forEach((o, i) => {
     // Tasten wiederverwenden, damit der Tastaturfokus erhalten bleibt
     const b = box.children[i] || box.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
-    b.dataset.v = o.value; b.textContent = o.text;
+    b.dataset.v = o.value;
+    // Zwei Schreibweisen (C♯/D♭) stehen untereinander
+    b.replaceChildren(...o.text.split('/').map(x => Object.assign(document.createElement('span'), { textContent: x })));
+    b.setAttribute('aria-label', o.text);
     b.setAttribute('aria-pressed', o.selected);
   });
 }
 function buildControls() {
   document.documentElement.lang = S.lang;
+  FLATS = useFlats();
   document.title = t('appName');
   $$('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
   $$('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
@@ -742,7 +772,7 @@ function buildControls() {
   fillSelect($('#scaleType'), Object.entries(SCALES).map(([k, v]) => [k, v[S.lang]]), S.scaleType);
   fillSelect($('#pentaType'), Object.entries(PENTAS).map(([k, v]) => [k, v[S.lang]]), S.pentaType);
   fillSelect($('#pentaBox'), [['all', t('wholeNeck')]].concat([0,1,2,3,4].map(i => [i, i + 1])), S.pentaBox);
-  fillSelect($('#chordType'), Object.entries(CHORDS).map(([k, v]) => [k, `${v.sym || (S.lang === 'de' ? 'Dur' : 'maj')} – ${v[S.lang]}`]), S.chordType);
+  fillSelect($('#chordType'), Object.entries(CHORDS).map(([k, v]) => [k, `${nn(S.chordRoot)}${v.sym}, ${v[S.lang]}`]), S.chordType);
 
   const tsel = $('#tuning');
   tsel.innerHTML = '';

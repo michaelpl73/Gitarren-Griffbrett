@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Gitarren-Griffbrett</title>
   <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=1.5">
+  <link rel="stylesheet" href="app.css?v=1.6">
 </head>
 <body>
   <header class="topbar">
@@ -50,7 +50,7 @@
 
     <div class="layers">
       <section class="layer" id="optsChord" hidden>
-        <h2><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></h2>
+        <h2 id="headChord"></h2>
         <div class="fields">
           <div class="field full"><span data-i18n="root">Grundton</span><select id="chordRoot" data-chips="roots" hidden></select></div>
           <label class="field full"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
@@ -58,7 +58,7 @@
         <div class="out" id="outChord"></div>
       </section>
       <section class="layer" id="optsCaged" hidden>
-        <h2><i class="sw sw-caged"></i><span>CAGED</span></h2>
+        <h2 id="headCaged"></h2>
         <div class="fields">
           <div class="field full"><span data-i18n="root">Grundton</span><select id="cagedRoot" data-chips="roots" hidden></select></div>
           <div class="field full"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual" data-chips="two" hidden></select></div>
@@ -67,7 +67,7 @@
         <div class="out" id="outCaged"></div>
       </section>
       <section class="layer" id="optsPenta" hidden>
-        <h2><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></h2>
+        <h2 id="headPenta"></h2>
         <div class="fields">
           <div class="field full"><span data-i18n="key">Tonart</span><select id="pentaRoot" data-chips="roots" hidden></select></div>
           <label class="field full"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
@@ -76,7 +76,7 @@
         <div class="out" id="outPenta"></div>
       </section>
       <section class="layer" id="optsScale" hidden>
-        <h2><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></h2>
+        <h2 id="headScale"></h2>
         <div class="fields">
           <div class="field full"><span data-i18n="key">Tonart</span><select id="scaleRoot" data-chips="roots" hidden></select></div>
           <label class="field full"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
@@ -84,7 +84,7 @@
         <div class="out" id="outScale"></div>
       </section>
       <section class="layer" id="optsNotes" hidden>
-        <h2><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></h2>
+        <h2 id="headNotes"></h2>
         <div class="fields">
           <label class="field full"><span data-i18n="highlightNote">Note hervorheben</span><select id="noteFocus"></select></label>
         </div>
@@ -152,6 +152,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=1.5"></script>
+  <script src="app.js?v=1.6"></script>
 </body>
 </html>
