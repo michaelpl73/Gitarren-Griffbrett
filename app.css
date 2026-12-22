@@ -29,7 +29,7 @@ h1, h2, h3, p { margin: 0; }
 .tuningText { display: grid; min-width: 0; min-height: 48px; align-content: center; padding-right: 28px; line-height: 20px;
   background: var(--chev) no-repeat right center / 16px; }
 .tuningText b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tuningText small { font-size: 13px; color: var(--text2); }
+.tuningText small { font-size: 13px; color: var(--text2); white-space: nowrap; }
 .tuning select { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; }
 .tuning:focus-within { outline: 2px solid var(--text); outline-offset: 4px; }
 .tuning:has(select:not(:focus-visible)) { outline: none; }
@@ -42,7 +42,15 @@ h1, h2, h3, p { margin: 0; }
 main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .boardWrap { background: var(--bg); overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px; scrollbar-width: none; }
 .boardWrap::-webkit-scrollbar { display: none; }
-.boardWrap.vertical { overflow-x: hidden; display: flex; justify-content: center; }
+.boardWrap { display: grid; grid-template-columns: minmax(min-content, 1fr); margin: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.boardWrap > * { grid-area: 1 / 1; }
+.boardWrap.vertical { overflow-x: hidden; }
+/* Saitennamen bleiben beim Wischen stehen */
+#strNames { position: sticky; left: 0; justify-self: start; z-index: 1; background: var(--bg); pointer-events: none; }
+.lefty #strNames { left: auto; right: 0; justify-self: end; }
+.vertical #strNames { display: none; }
+.scrolled #strNames { box-shadow: 8px 0 12px rgba(0,0,0,.45); }
+.scrolled.lefty #strNames { box-shadow: -8px 0 12px rgba(0,0,0,.45); }
 @media (min-height: 640px) {
   .boardWrap:not(.vertical) { position: sticky; top: env(safe-area-inset-top); z-index: 2; border-bottom: 1px solid var(--line); }
 }
@@ -56,7 +64,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 #board .stringShadow { stroke: #000; opacity: .4; }
 #board .fretNum { fill: var(--muted); font-size: 12px; text-anchor: middle; }
 #board .fretNum.strong { fill: var(--text); font-weight: 600; }
-#board .strName { fill: var(--text2); font-size: 13px; font-weight: 500; text-anchor: middle; }
+.strName { fill: var(--text2); font-size: 13px; font-weight: 500; text-anchor: middle; }
 #board .hit { fill: transparent; cursor: pointer; }
 #board .dot { cursor: pointer; }
 #board .dot .fill { stroke: rgba(0,0,0,.5); stroke-width: 1; }
@@ -89,7 +97,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .sw-notes { --s: #87868e; } .sw-scale { --s: #3d9a6c; } .sw-penta { --s: #4d8dd3; } .sw-chord { --s: #d06a30; } .sw-caged { --s: #aa6aa5; }
 .toggle.on .sw { background: var(--s); }
 
-@media (max-width: 379px) { .toggle { font-size: 12px; } .toggles { gap: 0; } }
+@media (max-width: 379px) { .topbar { gap: 8px; } .topActions { gap: 4px; } .tuningText { padding-right: 20px; } .seg button { min-width: 48px; padding: 0; } .toggle { font-size: 12px; } .toggles { gap: 0; } }
 
 /* Eine Gruppe je aktiver Ebene */
 .empty { padding: 24px var(--padR) 0 var(--padL); color: var(--text2); max-width: 60ch; }

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -63,11 +63,11 @@ const CHORDS = {
 const TUNINGS = [
   { id: 'std',     de: 'Standard E',             en: 'Standard E',          n: [40,45,50,55,59,64] },
   { id: 'dropd',   de: 'Drop D',                 en: 'Drop D',              n: [38,45,50,55,59,64] },
-  { id: 'eb',      de: 'E♭-Standard (½ tiefer)', en: 'E♭ Standard (½ down)', n: [39,44,49,54,58,63] },
+  { id: 'eb',      de: 'E♭-Standard (½ tiefer)', en: 'E♭ Standard (½ down)', n: [39,44,49,54,58,63], flat: true },
   { id: 'dstd',    de: 'D-Standard (1 Ton tiefer)', en: 'D Standard (1 down)', n: [38,43,48,53,57,62] },
   { id: 'dropcs',  de: 'Drop C♯',                en: 'Drop C♯',             n: [37,44,49,54,58,63] },
   { id: 'dropc',   de: 'Drop C',                 en: 'Drop C',              n: [36,43,48,53,57,62] },
-  { id: 'cstd',    de: 'C-Standard',             en: 'C Standard',          n: [36,41,46,51,55,60] },
+  { id: 'cstd',    de: 'C-Standard',             en: 'C Standard',          n: [36,41,46,51,55,60], flat: true },
   { id: 'bstd',    de: 'H-Standard',             en: 'B Standard',          n: [35,40,45,50,54,59] },
   { id: 'dropb',   de: 'Drop H',                 en: 'Drop B',              n: [35,42,47,52,56,61] },
   { id: 'ddropd',  de: 'Double Drop D',          en: 'Double Drop D',       n: [38,45,50,55,59,62] },
@@ -100,7 +100,7 @@ const T = {
     lefty: 'Linkshänder', sound: 'Ton beim Antippen', customTunings: 'Eigene Stimmungen',
     addTuning: '+ Neue Stimmung anlegen', name: 'Name', strings: 'Saiten', ctHint: 'Von der tiefsten zur höchsten Saite:',
     save: 'Speichern', close: 'Fertig', del: 'Löschen', noCustom: 'Noch keine eigenen Stimmungen.',
-    custom: 'Eigene', tones: 'Töne', intervals: 'Intervalle', hintEmpty: 'Tippe oben auf „Alle Noten“, „Tonleiter“, „Pentatonik“, „Akkord“ oder „CAGED“, um sie auf dem Griffbrett anzuzeigen. Mehrere gleichzeitig sind möglich.',
+    custom: 'Eigene', tones: 'Töne', intervals: 'Intervalle', hintEmpty: 'Wähle oben, was du auf dem Griffbrett sehen möchtest. Du kannst auch mehreres kombinieren.',
     string: 'Saite', fret: 'Bund', open: 'leer', defaultName: 'Meine Stimmung', board: 'Griffbrett',
     quality: 'Tongeschlecht', major: 'Dur', minor: 'Moll', shape: 'Form', allShapes: 'Alle 5 Formen', shapeName: '-Form',
     version: 'Version', grips: 'Griffbilder', gripHint: 'Antippen zeigt den Griff auf dem Griffbrett, nochmal antippen blendet ihn aus.',
@@ -119,7 +119,7 @@ const T = {
     lefty: 'Left-handed', sound: 'Play sound on tap', customTunings: 'Custom tunings',
     addTuning: '+ Add new tuning', name: 'Name', strings: 'Strings', ctHint: 'From lowest to highest string:',
     save: 'Save', close: 'Done', del: 'Delete', noCustom: 'No custom tunings yet.',
-    custom: 'Custom', tones: 'Notes', intervals: 'Intervals', hintEmpty: 'Tap “All notes”, “Scale”, “Pentatonic”, “Chord” or “CAGED” above to show them on the fretboard. You can combine several.',
+    custom: 'Custom', tones: 'Notes', intervals: 'Intervals', hintEmpty: 'Choose above what you want to see on the fretboard. You can combine several.',
     string: 'String', fret: 'Fret', open: 'open', defaultName: 'My tuning', board: 'Fretboard',
     quality: 'Quality', major: 'Major', minor: 'Minor', shape: 'Shape', allShapes: 'All 5 shapes', shapeName: ' shape',
     version: 'Version', grips: 'Chord shapes', gripHint: 'Tap to show the shape on the fretboard, tap again to hide it.',
@@ -153,22 +153,53 @@ const t = k => (T[S.lang] && T[S.lang][k]) || T.de[k] || k;
 const mod = n => ((n % 12) + 12) % 12;
 
 // ---------- Notennamen ----------
-const FLAT_MAJOR_KEYS = new Set([5,10,3,8,1,6]); // F, B♭, E♭, A♭, D♭, G♭
-function useFlats() {
-  if (S.acc === 'sharp') return false;
-  if (S.acc === 'flat') return true;
-  // Automatisch: nach der Tonart der obersten aktiven Ebene
-  let root = null, minorish = false;
-  if (S.layers.caged && !S.layers.chord) { root = S.cagedRoot; minorish = S.cagedQual === 'minor'; }
-  else if (S.layers.chord) { root = S.chordRoot; const c = CHORDS[S.chordType]; minorish = c.t.some(x => x[0] === 3); }
-  else if (S.layers.penta) { root = S.pentaRoot; minorish = PENTAS[S.pentaType].iv.includes(3) && !PENTAS[S.pentaType].iv.includes(4); }
-  else if (S.layers.scale) { root = S.scaleRoot; const iv = SCALES[S.scaleType].iv; minorish = iv.includes(3) && !iv.includes(4); }
-  if (root === null) return false;
+const FLAT_MAJOR_KEYS = new Set([5,10,3,8,1]); // F, B♭, E♭, A♭, D♭
+const isMinorish = iv => iv.includes(3) && !iv.includes(4);
+// Vorzeichen einer Tonart: F♯-Dur mit Kreuzen, aber E♭-Moll mit Be
+function keyFlats(root, minorish) {
+  if (S.acc !== 'auto') return S.acc === 'flat';
   const major = minorish ? mod(root + 3) : root;
-  return FLAT_MAJOR_KEYS.has(major);
+  return FLAT_MAJOR_KEYS.has(major) || (minorish && major === 6);
+}
+// Ohne eigene Tonart (z. B. „Alle Noten“) zählt die oberste aktive Ebene
+function useFlats() {
+  const top = ['chord', 'caged', 'penta', 'scale'].find(k => S.layers[k]);
+  if (!top) return S.acc === 'flat';
+  const { root, tones } = layerTones(top);
+  return keyFlats(root, isMinorish(tones.map(x => x[0])));
 }
 let FLATS = false;
-const nn = pc => NAMES[S.lang][FLATS ? 'flat' : 'sharp'][mod(pc)];
+const simpleName = (pc, flats) => NAMES[S.lang][flats ? 'flat' : 'sharp'][mod(pc)];
+const nn = pc => simpleName(pc, FLATS);
+
+// Intervallnamen einer Tonfolge. Ohne reine Quarte heißt der Tritonus vor der Quinte ♯4 (Lydisch).
+const ivLabels = iv => iv.map(i => i === 6 && iv.includes(7) && !iv.includes(5) ? '♯4' : IV[i]);
+// Grundton und Töne einer Ebene: [[Halbtöne, Intervall], ...]
+function layerTones(key) {
+  if (key === 'chord') return { root: S.chordRoot, tones: CHORDS[S.chordType].t };
+  if (key === 'caged') return { root: S.cagedRoot, tones: CHORDS[S.cagedQual === 'minor' ? 'min' : 'maj'].t };
+  const iv = key === 'penta' ? PENTAS[S.pentaType].iv : SCALES[S.scaleType].iv, lab = ivLabels(iv);
+  return { root: key === 'penta' ? S.pentaRoot : S.scaleRoot, tones: iv.map((x, i) => [x, lab[i]]) };
+}
+// Richtige Schreibweise: Jede Stufe bekommt ihren eigenen Stammton (C7 hat ein B♭ und kein A♯).
+// Doppelte Vorzeichen werden vereinfacht.
+const LETTERS = ['C','D','E','F','G','A','B'], LETTER_PC = [0,2,4,5,7,9,11];
+function speller(key) {
+  const { root, tones } = layerTones(key);
+  const flats = keyFlats(root, isMinorish(tones.map(x => x[0])));
+  const names = new Map();
+  if (S.acc === 'auto' && tones.length < 12) {
+    const first = LETTERS.indexOf(NAMES.en[flats ? 'flat' : 'sharp'][root][0]);
+    tones.forEach(([semi, label]) => {
+      const i = (first + parseInt(label.replace(/\D/g, ''), 10) - 1) % 7;
+      const shift = mod(root + semi - LETTER_PC[i] + 6) - 6;
+      if (Math.abs(shift) > 1) return;
+      const german = S.lang === 'de' && LETTERS[i] === 'B';
+      names.set(mod(root + semi), german ? ['B', 'H', 'H♯'][shift + 1] : LETTERS[i] + ['♭', '', '♯'][shift + 1]);
+    });
+  }
+  return pc => names.get(mod(pc)) || simpleName(pc, flats);
+}
 // Grundton-Auswahl zeigt beide Schreibweisen
 const rootLabel = pc => {
   const a = NAMES[S.lang].sharp[pc], b = NAMES[S.lang].flat[pc];
@@ -183,7 +214,8 @@ function allTunings() {
 function currentTuning() {
   return allTunings().find(x => x.id === S.tuning) || TUNINGS[0];
 }
-const tuningNotes = tu => tu.n.map(m => NAMES[S.lang].sharp[mod(m)]).join(' ');
+const stringName = (tu, m) => simpleName(m, S.acc === 'auto' ? tu.flat : S.acc === 'flat');
+const tuningNotes = tu => tu.n.map(m => stringName(tu, m)).join(' ');
 
 // ---------- Pentatonik-Boxen ----------
 // Je Saite zwei Töne, aufsteigend durch die Tonleiter. Ergibt "string:fret"-Menge.
@@ -361,6 +393,7 @@ function currentVoicing() {
 }
 
 function gripDiagram(v, active) {
+  const name = speller('chord');
   const tu = currentTuning().n, NS = tu.length;
   const gap = NS > 6 ? 12 : 14, rows = 5, rowH = 18;
   const startFret = v.pos <= 2 ? 1 : v.pos;
@@ -388,8 +421,7 @@ function gripDiagram(v, active) {
       el('circle', { cx: x, cy: y, r: 6.5, class: 'gDot' + (isRoot ? ' root' : '') }, svgEl);
       if (v.fingers[s]) el('text', { x, y: y + 0.5, class: 'gFinger' + (isRoot ? ' root' : '') }, svgEl, v.fingers[s]);
     }
-    const name = f === null ? '' : nn(tu[s] + f);
-    el('text', { x, y: H - 4, class: 'gNote' }, svgEl, name);
+    el('text', { x, y: H - 4, class: 'gNote' }, svgEl, f === null ? '' : name(tu[s] + f));
   });
   return svgEl;
 }
@@ -405,13 +437,13 @@ function computeLayers() {
   const L = [];
   const v = currentVoicing();
   if (v) {
-    L.push({ key: 'grip', root: S.chordRoot, has: (s, f) => v.frets[s] === f,
+    L.push({ key: 'grip', root: S.chordRoot, name: speller('chord'), has: (s, f) => v.frets[s] === f,
       label: pc => (CHORDS[S.chordType].t.find(([x]) => mod(S.chordRoot + x) === pc) || [0, ''])[1] });
   }
   if (S.layers.chord) {
     const c = CHORDS[S.chordType];
     const map = new Map(c.t.map(([s, l]) => [mod(S.chordRoot + s), l]));
-    L.push({ key: 'chord', root: S.chordRoot, has: (s, f, pc) => map.has(pc), label: pc => map.get(pc) });
+    L.push({ key: 'chord', root: S.chordRoot, name: speller('chord'), has: (s, f, pc) => map.has(pc), label: pc => map.get(pc) });
   }
   if (S.layers.caged) {
     const shapes = cagedShapes();
@@ -419,23 +451,23 @@ function computeLayers() {
     shapes.forEach(sh => sh.frets.forEach((f, s) => { if (f !== null) pts.add(s + ':' + f); }));
     const third = S.cagedQual === 'major' ? 4 : 3;
     const lab = { 0: '1', [third]: third === 4 ? '3' : '♭3', 7: '5' };
-    L.push({ key: 'caged', root: S.cagedRoot, has: (s, f) => pts.has(s + ':' + f), label: pc => lab[mod(pc - S.cagedRoot)] || '' });
+    L.push({ key: 'caged', root: S.cagedRoot, name: speller('caged'), has: (s, f) => pts.has(s + ':' + f), label: pc => lab[mod(pc - S.cagedRoot)] || '' });
   }
   if (S.layers.penta) {
     const p = PENTAS[S.pentaType];
     const pcs = new Set(p.iv.map(i => mod(S.pentaRoot + i)));
     const box = S.pentaBox === 'all' ? null : pentaBoxPositions(+S.pentaBox);
-    L.push({ key: 'penta', root: S.pentaRoot,
+    L.push({ key: 'penta', root: S.pentaRoot, name: speller('penta'),
       has: (s, f, pc) => pcs.has(pc) && (!box || box.has(s + ':' + f)),
       label: pc => IV[mod(pc - S.pentaRoot)] });
   }
   if (S.layers.scale) {
-    const pcs = new Set(SCALES[S.scaleType].iv.map(i => mod(S.scaleRoot + i)));
-    L.push({ key: 'scale', root: S.scaleRoot, has: (s, f, pc) => pcs.has(pc), label: pc => IV[mod(pc - S.scaleRoot)] });
+    const map = new Map(layerTones('scale').tones.map(([i, l]) => [mod(S.scaleRoot + i), l]));
+    L.push({ key: 'scale', root: S.scaleRoot, name: speller('scale'), has: (s, f, pc) => map.has(pc), label: pc => map.get(pc) });
   }
   if (S.layers.notes) {
     const focus = S.noteFocus === 'all' ? null : +S.noteFocus;
-    L.push({ key: 'notes', root: focus, has: (s, f, pc) => focus === null || pc === focus, label: pc => nn(pc) });
+    L.push({ key: 'notes', root: focus, name: nn, has: (s, f, pc) => focus === null || pc === focus, label: pc => nn(pc) });
   }
   return L;
 }
@@ -460,6 +492,7 @@ function render() {
   const vert = isVertical();
   const wrap = $('#boardWrap');
   wrap.classList.toggle('vertical', vert);
+  wrap.classList.toggle('lefty', !vert && S.lefty);
 
   // Bundpositionen: Mischung aus realer Mensur und gleichmäßigem Abstand
   const real = k => 1 - Math.pow(2, -k / 12);
@@ -502,9 +535,14 @@ function render() {
   const mid = f => f === 0 ? openSpace * 0.5 : (along(f - 1) + along(f)) / 2;
   // waagerecht: hohe Saite oben; senkrecht: tiefe Saite links
   const strRow = s => vert ? s : (NS - 1 - s);
+  // Saitennamen liegen waagerecht in einer eigenen Spalte, die beim Wischen stehen bleibt
+  const names = $('#strNames');
+  names.replaceChildren();
+  names.setAttribute('width', alongStart);
+  names.setAttribute('height', H);
   const flipCross = vert && S.lefty, flipAlong = !vert && S.lefty;
   const P = (a, b) => {
-    const aa = alongStart + (flipAlong ? (openSpace + neckLen - a) : a);
+    const aa = flipAlong ? 14 + openSpace + neckLen - a : alongStart + a;
     const cc = crossStart + (flipCross ? (NS - 1 - b) : b) * strGap;
     return vert ? [cc, aa] : [aa, cc];
   };
@@ -579,8 +617,8 @@ function render() {
     line(0, b, along(N) + 14, b, 'string ' + (wound ? 'wound' : 'plain'), { 'stroke-width': thick.toFixed(2) });
     if (wound) line(0, b, along(N) + 14, b, 'winding', { 'stroke-width': thick.toFixed(2) });
     const p = P(0, b);
-    const [lx, ly] = vert ? [p[0], 15] : [flipAlong ? W - 14 : 14, p[1] + 4];
-    el('text', { x: lx, y: ly, class: 'strName' }, svg, nn(tu[s]));
+    const [lx, ly] = vert ? [p[0], 15] : [alongStart / 2, p[1] + 4];
+    el('text', { x: lx, y: ly, class: 'strName' }, vert ? svg : names, stringName(currentTuning(), tu[s]));
   }
 
   // Punkte
@@ -608,7 +646,7 @@ function render() {
       const g = el('g', { class: `dot L-${top.key}${isRoot ? ' root' : ''}${faded ? ' faded' : ''}`, 'data-s': s, 'data-f': f }, svg);
       if (hits[1]) el('circle', { cx: x, cy: y, r: r + 2.5, class: `ring R-${hits[1].key}` }, g);
       el('circle', { cx: x, cy: y, r: top.key === 'notes' && !isRoot ? r * 0.9 : r, class: 'fill' }, g);
-      const label = S.labels === 'interval' && top.key !== 'notes' ? (top.label(pc) || nn(pc)) : nn(pc);
+      const label = S.labels === 'interval' && top.key !== 'notes' ? (top.label(pc) || top.name(pc)) : top.name(pc);
       el('text', { x, y, class: 'dotTxt' + (label.length > 2 ? ' tiny' : '') }, g, label);
     }
   }
@@ -620,23 +658,28 @@ function render() {
 // Textfassung des Griffbretts für Screenreader
 function boardSummary() {
   const parts = [];
-  if (S.layers.chord) parts.push(`${t('layerChord')} ${nn(S.chordRoot)}${CHORDS[S.chordType].sym}`);
-  if (S.layers.caged) parts.push(`CAGED ${nn(S.cagedRoot)} ${t(S.cagedQual)}`);
-  if (S.layers.penta) parts.push(`${nn(S.pentaRoot)} ${PENTAS[S.pentaType][S.lang]}`);
-  if (S.layers.scale) parts.push(`${nn(S.scaleRoot)} ${SCALES[S.scaleType][S.lang]}`);
+  if (S.layers.chord) parts.push(`${t('layerChord')} ${speller('chord')(S.chordRoot)}${CHORDS[S.chordType].sym}`);
+  if (S.layers.caged) parts.push(`CAGED ${speller('caged')(S.cagedRoot)} ${t(S.cagedQual)}`);
+  if (S.layers.penta) parts.push(`${speller('penta')(S.pentaRoot)} ${PENTAS[S.pentaType][S.lang]}`);
+  if (S.layers.scale) parts.push(`${speller('scale')(S.scaleRoot)} ${SCALES[S.scaleType][S.lang]}`);
   if (S.layers.notes) parts.push(t('layerNotes'));
   return [`${t('board')}, ${currentTuning()[S.lang]}`, ...parts].join(', ');
 }
 // Weicher Rand zeigt, auf welcher Seite das Griffbrett weitergeht
 function edgeFade() {
   const w = $('#boardWrap'), max = w.scrollWidth - w.clientWidth;
-  w.classList.toggle('moreL', !isVertical() && w.scrollLeft > 4);
-  w.classList.toggle('moreR', !isVertical() && w.scrollLeft < max - 4);
+  const more = { L: !isVertical() && w.scrollLeft > 4, R: !isVertical() && w.scrollLeft < max - 4 };
+  const nut = S.lefty ? 'R' : 'L', far = S.lefty ? 'L' : 'R';
+  w.classList.toggle('more' + far, more[far]);
+  w.classList.remove('more' + nut);      // auf dieser Seite stehen die Saitennamen
+  w.classList.toggle('scrolled', more[nut]);
 }
 $('#boardWrap').addEventListener('scroll', edgeFade, { passive: true });
 
 // ---------- Angaben je Ebene ----------
-function toneTable(root, semis, ivs) {
+function toneTable(key) {
+  const { root, tones } = layerTones(key), name = speller(key);
+  const semis = tones.map(x => x[0]), ivs = tones.map(x => x[1]);
   const wrap = document.createElement('div'); wrap.className = 'tonesWrap';
   const table = document.createElement('table'); table.className = 'tones';
   const row = (head, cells) => {
@@ -648,7 +691,7 @@ function toneTable(root, semis, ivs) {
       td.appendChild(s);
     });
   };
-  row(t('tones'), semis.map(x => nn(root + x)));
+  row(t('tones'), semis.map(x => name(root + x)));
   row(t('intervals'), ivs);
   wrap.appendChild(table);
   return wrap;
@@ -659,7 +702,7 @@ const hintP = text => { const p = document.createElement('p'); p.className = 'hi
 function renderHeads() {
   const head = (id, layer, root, text) => {
     const disc = document.createElement('i'); disc.className = `disc sw-${layer}`;
-    if (root === null) disc.classList.add('plain'); else disc.textContent = nn(root);
+    if (root === null) disc.classList.add('plain'); else disc.textContent = layer === 'notes' ? nn(root) : speller(layer)(root);
     $(id).replaceChildren(disc, ' ' + text);
   };
   head('#headScale', 'scale', S.scaleRoot, SCALES[S.scaleType][S.lang]);
@@ -672,14 +715,14 @@ function renderHeads() {
 function renderInfo(layers) {
   $('#empty').hidden = layers.length > 0;
   if (S.layers.chord) {
-    const c = CHORDS[S.chordType], out = $('#outChord');
+    const out = $('#outChord');
     const oldRow = out.querySelector('.grips'), keep = oldRow ? oldRow.scrollLeft : 0;
     const list = chordVoicings(), tu = currentTuning().n;
     const h = document.createElement('h3'); h.textContent = t('grips');
     const row = document.createElement('div'); row.className = 'grips';
     list.forEach((v, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'gripBtn' + (S.voicing === i ? ' on' : '');
-      b.setAttribute('aria-label', v.frets.map((f, s) => `${nn(tu[s])}: ${f === null ? t('muted') : f === 0 ? t('open') : t('fret') + ' ' + f}`).join(', '));
+      b.setAttribute('aria-label', v.frets.map((f, s) => `${stringName(currentTuning(), tu[s])}: ${f === null ? t('muted') : f === 0 ? t('open') : t('fret') + ' ' + f}`).join(', '));
       b.setAttribute('aria-pressed', S.voicing === i);
       b.appendChild(gripDiagram(v, S.voicing === i));
       b.addEventListener('click', () => {
@@ -689,24 +732,17 @@ function renderInfo(layers) {
       });
       row.appendChild(b);
     });
-    out.replaceChildren(toneTable(S.chordRoot, c.t.map(x => x[0]), c.t.map(x => x[1])), h, row, hintP(list.length ? t('gripHint') : t('noGrips')));
+    out.replaceChildren(toneTable('chord'), h, row, hintP(list.length ? t('gripHint') : t('noGrips')));
     row.scrollLeft = keep;
   }
   if (S.layers.caged) {
-    const third = S.cagedQual === 'major' ? 4 : 3;
     const list = hintP(cagedSupported(currentTuning().n)
-      ? `${t('cagedShapes')}: ` + cagedShapes().map(sh => `${sh.shape} (${sh.lo === sh.hi ? sh.lo : sh.lo + '–' + sh.hi})`).join(', ')
+      ? `${t('cagedShapes')}: ` + cagedShapes().map(sh => `${sh.shape}\u00a0(${sh.lo === sh.hi ? sh.lo : sh.lo + '–' + sh.hi})`).join(', ')
       : t('cagedNA'));
-    $('#outCaged').replaceChildren(toneTable(S.cagedRoot, [0, third, 7], ['1', third === 4 ? '3' : '♭3', '5']), list);
+    $('#outCaged').replaceChildren(toneTable('caged'), list);
   }
-  if (S.layers.penta) {
-    const iv = PENTAS[S.pentaType].iv;
-    $('#outPenta').replaceChildren(toneTable(S.pentaRoot, iv, iv.map(i => IV[i])));
-  }
-  if (S.layers.scale) {
-    const iv = SCALES[S.scaleType].iv;
-    $('#outScale').replaceChildren(toneTable(S.scaleRoot, iv, iv.map(i => IV[i])));
-  }
+  if (S.layers.penta) $('#outPenta').replaceChildren(toneTable('penta'));
+  if (S.layers.scale) $('#outScale').replaceChildren(toneTable('scale'));
 }
 // Gewählten Griff, Box oder Form ins Bild holen, wenn sie außerhalb des sichtbaren Ausschnitts liegen
 function showOnBoard(q) {
@@ -715,11 +751,13 @@ function showOnBoard(q) {
   const dots = $$('#board ' + q).map(d => d.getBoundingClientRect());
   if (!dots.length) return;
   const l = Math.min(...dots.map(d => d.left)), r = Math.max(...dots.map(d => d.right));
-  if (l >= w.left && r <= w.right) return;
+  // Unter der Spalte mit den Saitennamen ist nichts zu sehen
+  const names = $('#strNames').clientWidth, left = w.left + (S.lefty ? 0 : names), right = w.right - (S.lefty ? names : 0);
+  if (l >= left && r <= right) return;
   // Kommt eine Form mehrfach vor und passt nicht ganz ins Bild, genügt die erste
-  const mitte = r - l > w.width ? l + w.width / 2 - 24 : (l + r) / 2;
+  const mitte = r - l > right - left ? l + (right - left) / 2 - 12 : (l + r) / 2;
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  wrap.scrollBy({ left: mitte - (w.left + w.right) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  wrap.scrollBy({ left: mitte - (left + right) / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // ---------- Bedienelemente ----------
@@ -772,7 +810,7 @@ function buildControls() {
   fillSelect($('#scaleType'), Object.entries(SCALES).map(([k, v]) => [k, v[S.lang]]), S.scaleType);
   fillSelect($('#pentaType'), Object.entries(PENTAS).map(([k, v]) => [k, v[S.lang]]), S.pentaType);
   fillSelect($('#pentaBox'), [['all', t('wholeNeck')]].concat([0,1,2,3,4].map(i => [i, i + 1])), S.pentaBox);
-  fillSelect($('#chordType'), Object.entries(CHORDS).map(([k, v]) => [k, `${nn(S.chordRoot)}${v.sym}, ${v[S.lang]}`]), S.chordType);
+  fillSelect($('#chordType'), Object.entries(CHORDS).map(([k, v]) => [k, `${simpleName(S.chordRoot, keyFlats(S.chordRoot, isMinorish(v.t.map(x => x[0]))))}${v.sym}, ${v[S.lang]}`]), S.chordType);
 
   const tsel = $('#tuning');
   tsel.innerHTML = '';
@@ -849,7 +887,10 @@ $('#pentaBox').addEventListener('change', () => { if (S.pentaBox !== 'all') show
 $('#cagedShape').addEventListener('change', () => { if (S.cagedShape !== 'all') showOnBoard('.L-caged'); });
 bind('#setFrets', 'frets', true);
 bind('#setOrient', 'orient');
-$('#setLefty').addEventListener('change', e => { S.lefty = e.target.checked; update(); });
+$('#setOrient').addEventListener('change', () => scrollToNut());
+// Linkshänder: Der Sattel liegt rechts, dort soll die Ansicht beginnen
+const scrollToNut = () => { const w = $('#boardWrap'); w.scrollLeft = S.lefty && !isVertical() ? w.scrollWidth : 0; };
+$('#setLefty').addEventListener('change', e => { S.lefty = e.target.checked; update(); scrollToNut(); });
 $('#setSound').addEventListener('change', e => { S.sound = e.target.checked; save(); });
 
 // ---------- Einstellungen / eigene Stimmungen ----------
@@ -960,7 +1001,12 @@ $('#board').addEventListener('click', e => {
   const midi = tu[s] + f;
   pluck(midi);
   const strNo = tu.length - s;
-  toast(`${nn(midi)}${Math.floor(midi / 12) - 1} · ${strNo}. ${t('string')} · ${f === 0 ? t('open') : f + '. ' + t('fret')}`);
+  const layer = computeLayers().find(L => L.has(s, f, mod(midi)));
+  const name = (layer ? layer.name : nn)(midi);
+  // C♭ und H♯ gehören zur Oktave ihres Stammtons
+  const octave = Math.floor(midi / 12) - 1 + (name === 'C♭' ? 1 : name === 'B♯' || name === 'H♯' ? -1 : 0);
+  const where = S.lang === 'de' ? [`${strNo}. Saite`, f === 0 ? 'leer' : `${f}. Bund`] : [`String ${strNo}`, f === 0 ? 'open' : `Fret ${f}`];
+  toast([name + octave, ...where].join(' · '));
 });
 
 // ---------- Größe / Installation / Offline ----------
@@ -1021,3 +1067,4 @@ $('#updateBtn').addEventListener('click', () => checkForUpdate(true));
 
 buildControls();
 render();
+scrollToNut();

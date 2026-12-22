@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Gitarren-Griffbrett</title>
   <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=1.6">
+  <link rel="stylesheet" href="app.css?v=1.7">
 </head>
 <body>
   <header class="topbar">
@@ -35,6 +35,7 @@
 
   <main>
     <section class="boardWrap" id="boardWrap" tabindex="0" aria-label="Griffbrett" data-i18n-aria="board">
+      <svg id="strNames" aria-hidden="true"></svg>
       <svg id="board" role="img" aria-label="Griffbrett"></svg>
     </section>
 
@@ -152,6 +153,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=1.6"></script>
+  <script src="app.js?v=1.7"></script>
 </body>
 </html>
