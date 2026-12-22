@@ -77,6 +77,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 #board .band-C, #board .bt-C { fill: #e08573; } #board .band-A, #board .bt-A { fill: #e0a964; } #board .band-G, #board .bt-G { fill: #d3c96f; }
 #board .band-E, #board .bt-E { fill: #7fc394; } #board .band-D, #board .bt-D { fill: #7fb0dc; }
 
+/* Ausblendung an der Seite, auf der es weitergeht */
+.boardWrap { --l: 0px; --r: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.boardWrap.moreL { --l: 28px; } .boardWrap.moreR { --r: 28px; }
+.boardWrap:focus-visible { outline-offset: -2px; }
+
 /* Ebenen-Schalter: eine Reihe, mehrere gleichzeitig möglich */
 .toggles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 12px var(--padR) 0 var(--padL); }
 .toggle { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 60px; padding: 4px 0; border: 0; border-radius: 10px;
@@ -94,9 +99,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); }
 .layer { min-width: 0; padding: 16px 12px; border-radius: 14px; background: var(--surface); }
 .layer h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 20px; font-weight: 600; }
 .layer h3 { margin-top: 20px; font-size: 14px; line-height: 20px; font-weight: 600; }
-.fields { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px 8px; margin-top: 12px; }
-.fields.three { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
-@media (max-width: 479px) { .fields.three { grid-template-columns: 96px minmax(0, 1fr); } .fields.three .field:last-child { grid-column: 1 / -1; } }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
 .field { display: grid; gap: 4px; min-width: 0; }
 .field.full { grid-column: 1 / -1; }
 .field > span { font-size: 13px; line-height: 16px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -105,6 +108,14 @@ select, input { width: 100%; min-height: 48px; padding: 8px 12px; border: 0; bor
 select { appearance: none; padding-right: 26px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   background-image: var(--chev); background-repeat: no-repeat; background-position: right 8px center; background-size: 16px; }
 option, optgroup { background: var(--raised); color: var(--text); }
+
+.chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 6px; }
+.chips.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chips button { min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: var(--raised); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.chips.roots button { font-size: 14px; letter-spacing: -.01em; }
+.chips button[aria-pressed=true], .seg button[aria-pressed=true] { background: var(--pearl); color: var(--ink); font-weight: 600; }
+.seg { display: flex; border-radius: 10px; background: var(--raised); }
+.seg button { min-width: 56px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--text2); font-size: 14px; font-weight: 500; white-space: nowrap; }
 
 .tonesWrap { overflow-x: auto; margin-top: 16px; }
 .tones { width: 100%; max-width: 480px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -130,6 +141,7 @@ option, optgroup { background: var(--raised); color: var(--text); }
 .grip .gNote { fill: var(--text2); font-size: 11px; text-anchor: middle; }
 
 .btn { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--raised); font-weight: 500; }
+.btn:disabled { opacity: .5; cursor: default; }
 .btn.primary { width: 100%; min-height: 48px; background: var(--pearl); color: var(--ink); font-weight: 600; }
 
 /* Einstellungen: auf dem Handy von unten, sonst mittig */
@@ -137,6 +149,7 @@ dialog { width: min(480px, 100vw); max-height: 88dvh; padding: 0; border: 0; bor
 dialog::backdrop { background: rgba(0,0,0,.6); }
 @media (max-width: 599px) { dialog { width: 100vw; max-width: none; margin: auto 0 0; border-radius: 20px 20px 0 0; } }
 .dlg { display: grid; gap: 8px; padding: 20px 16px 0; }
+.dlg h2:focus { outline: none; }
 .dlg h2 { margin-bottom: 8px; font-size: 20px; line-height: 24px; font-weight: 600; }
 .dlg h3 { margin-top: 16px; font-size: 16px; font-weight: 600; }
 .dlg > .field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: 12px; }
@@ -154,9 +167,14 @@ details > * + * { margin-top: 12px; }
 .dlgFoot { position: sticky; bottom: 0; margin: 8px -16px 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
 
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 20; padding: 12px 16px; border-radius: 10px; background: var(--pearl); color: var(--ink);
-  font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 8px); transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+  font-size: 14px; line-height: 20px; font-weight: 500; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; opacity: 0; transform: translate(-50%, 8px); transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+dialog #toast { bottom: calc(92px + env(safe-area-inset-bottom)); box-shadow: 0 4px 24px rgba(0,0,0,.6); }
+#toast button { min-height: 44px; margin: -12px -16px -12px 4px; padding: 0 16px; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+#toast.show button { pointer-events: auto; }
+#toast:not(.show) { visibility: hidden; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+.toggle:active, .iconBtn:active, .btn:active, .gripBtn:active, .chips button:active, .seg button:active { opacity: .7; }
 @media (hover: hover) { .toggle:not(.on):hover, .iconBtn:hover { background: var(--surface); color: var(--text); } .btn:not(.primary):hover, .gripBtn:hover { background: #333337; } }
 @media (prefers-reduced-motion: no-preference) {
   .toggle, .btn, .iconBtn, .gripBtn, .check input { transition: background-color 150ms var(--ease), color 150ms var(--ease); }

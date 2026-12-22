@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -100,12 +100,13 @@ const T = {
     lefty: 'Linkshänder', sound: 'Ton beim Antippen', customTunings: 'Eigene Stimmungen',
     addTuning: '+ Neue Stimmung anlegen', name: 'Name', strings: 'Saiten', ctHint: 'Von der tiefsten zur höchsten Saite:',
     save: 'Speichern', close: 'Fertig', del: 'Löschen', noCustom: 'Noch keine eigenen Stimmungen.',
-    custom: 'Eigene', tones: 'Töne', intervals: 'Intervalle', hintEmpty: 'Tippe oben auf „Alle Noten“, „Tonleiter“, „Pentatonik“ oder „Akkord“, um sie auf dem Griffbrett anzuzeigen. Mehrere gleichzeitig sind möglich.',
+    custom: 'Eigene', tones: 'Töne', intervals: 'Intervalle', hintEmpty: 'Tippe oben auf „Alle Noten“, „Tonleiter“, „Pentatonik“, „Akkord“ oder „CAGED“, um sie auf dem Griffbrett anzuzeigen. Mehrere gleichzeitig sind möglich.',
     string: 'Saite', fret: 'Bund', open: 'leer', defaultName: 'Meine Stimmung', board: 'Griffbrett',
     quality: 'Tongeschlecht', major: 'Dur', minor: 'Moll', shape: 'Form', allShapes: 'Alle 5 Formen', shapeName: '-Form',
     version: 'Version', grips: 'Griffbilder', gripHint: 'Antippen zeigt den Griff auf dem Griffbrett, nochmal antippen blendet ihn aus.',
     noGrips: 'Für diesen Akkord wurde in dieser Stimmung kein spielbarer Griff gefunden.', cagedNA: 'CAGED gibt es nur für 6-saitige Stimmungen mit Standard-Abständen (z. B. Standard E, E♭, D-Standard).',
-    frets2: 'Bund', cagedShapes: 'Formen', checkUpdate: 'Nach Updates suchen', updating: 'Neue Version wird geladen:', upToDate: 'Du hast die neueste Version', offline: 'Keine Verbindung'
+    frets2: 'Bund', cagedShapes: 'Formen', checkUpdate: 'Nach Updates suchen', updating: 'Neue Version wird geladen:', upToDate: 'Du hast die neueste Version', offline: 'Keine Verbindung. Prüfe das Internet und versuche es noch einmal.',
+    all: 'Alle', wholeNeck: 'Ganz', undo: 'Rückgängig', deleted: 'gelöscht', saved: 'gespeichert und ausgewählt', layers: 'Anzeige auf dem Griffbrett', muted: 'stumm'
   },
   en: {
     appName: 'Guitar Fretboard', install: 'Install', settings: 'Settings', tuning: 'Tuning',
@@ -118,12 +119,13 @@ const T = {
     lefty: 'Left-handed', sound: 'Play sound on tap', customTunings: 'Custom tunings',
     addTuning: '+ Add new tuning', name: 'Name', strings: 'Strings', ctHint: 'From lowest to highest string:',
     save: 'Save', close: 'Done', del: 'Delete', noCustom: 'No custom tunings yet.',
-    custom: 'Custom', tones: 'Notes', intervals: 'Intervals', hintEmpty: 'Tap “All notes”, “Scale”, “Pentatonic” or “Chord” above to show them on the fretboard. You can combine several.',
+    custom: 'Custom', tones: 'Notes', intervals: 'Intervals', hintEmpty: 'Tap “All notes”, “Scale”, “Pentatonic”, “Chord” or “CAGED” above to show them on the fretboard. You can combine several.',
     string: 'String', fret: 'Fret', open: 'open', defaultName: 'My tuning', board: 'Fretboard',
     quality: 'Quality', major: 'Major', minor: 'Minor', shape: 'Shape', allShapes: 'All 5 shapes', shapeName: ' shape',
     version: 'Version', grips: 'Chord shapes', gripHint: 'Tap to show the shape on the fretboard, tap again to hide it.',
     noGrips: 'No playable shape found for this chord in this tuning.', cagedNA: 'CAGED is only available for 6-string tunings with standard intervals (e.g. Standard E, E♭, D Standard).',
-    frets2: 'fret', cagedShapes: 'Shapes', checkUpdate: 'Check for updates', updating: 'Loading new version:', upToDate: 'You have the latest version', offline: 'No connection'
+    frets2: 'fret', cagedShapes: 'Shapes', checkUpdate: 'Check for updates', updating: 'Loading new version:', upToDate: 'You have the latest version', offline: 'No connection. Check your internet and try again.',
+    all: 'All', wholeNeck: 'All', undo: 'Undo', deleted: 'deleted', saved: 'saved and selected', layers: 'Shown on the fretboard', muted: 'muted'
   }
 };
 
@@ -306,6 +308,8 @@ function chordVoicings() {
       const a = Math.min(...atMin), b = Math.max(...atMin);
       let ok = true;
       for (let s = a; s <= b; s++) if (fr[s] === 0) ok = false;
+      // Offene Griffe mit wenigen Tönen greift man mit einzelnen Fingern statt mit Barré
+      if (fr.includes(0) && notes.length <= 4) ok = false;
       if (ok) barre = { fret: minF, from: a, to: b };
     }
     const fingers = fr.map(() => null);
@@ -330,8 +334,13 @@ function chordVoicings() {
     const pos = fretted.length ? Math.min(...fretted) : 0;
     const span = fretted.length ? Math.max(...fretted) - Math.min(...fretted) : 0;
     const opens = played.filter(f => f === 0).length;
-    const score = -played.length * 3 + fg.count * 0.7 + span * 0.8 + pos * 0.12 - (pos <= 3 ? opens * 0.4 : 0)
-      + (pcs.size < tones.length ? 1.5 : 0);
+    // Leersaiten neben weit oben gegriffenen Tönen sind unüblich, deshalb zählt dort der höchste Bund
+    const reach = opens && fretted.length ? Math.max(0, Math.max(...fretted) - 3) : 0;
+    // Leersaite zwischen zwei Tönen im tiefsten Bund: kein Barré möglich, unbequem zu greifen
+    const low = fr.map((f, i) => f === pos && f > 0 ? i : -1).filter(i => i >= 0);
+    const gapOpen = low.length > 1 && fr.slice(low[0], low[low.length - 1]).includes(0);
+    const score = (gapOpen ? 1 : 0) + (NS - played.length) * 0.6 + fg.count * 0.4 + span * 0.4 + reach * 1.5 + pos * 0.12
+      - (reach ? 0 : opens * 0.2) + (pcs.size < tones.length ? 1.5 : 0);
     found.set(k, { frets: fr, fingers: fg.fingers, barre: fg.barre, pos, score });
   }
 
@@ -592,8 +601,27 @@ function render() {
       el('text', { x, y, class: 'dotTxt' + (label.length > 2 ? ' tiny' : '') }, g, label);
     }
   }
+  svg.setAttribute('aria-label', boardSummary());
   renderInfo(layers);
+  edgeFade();
 }
+// Textfassung des Griffbretts für Screenreader
+function boardSummary() {
+  const parts = [];
+  if (S.layers.chord) parts.push(`${t('layerChord')} ${nn(S.chordRoot)}${CHORDS[S.chordType].sym}`);
+  if (S.layers.caged) parts.push(`CAGED ${nn(S.cagedRoot)} ${t(S.cagedQual)}`);
+  if (S.layers.penta) parts.push(`${nn(S.pentaRoot)} ${PENTAS[S.pentaType][S.lang]}`);
+  if (S.layers.scale) parts.push(`${nn(S.scaleRoot)} ${SCALES[S.scaleType][S.lang]}`);
+  if (S.layers.notes) parts.push(t('layerNotes'));
+  return [`${t('board')}, ${currentTuning()[S.lang]}`, ...parts].join(', ');
+}
+// Weicher Rand zeigt, auf welcher Seite das Griffbrett weitergeht
+function edgeFade() {
+  const w = $('#boardWrap'), max = w.scrollWidth - w.clientWidth;
+  w.classList.toggle('moreL', !isVertical() && w.scrollLeft > 4);
+  w.classList.toggle('moreR', !isVertical() && w.scrollLeft < max - 4);
+}
+$('#boardWrap').addEventListener('scroll', edgeFade, { passive: true });
 
 // ---------- Angaben je Ebene ----------
 function toneTable(root, semis, ivs) {
@@ -620,18 +648,18 @@ function renderInfo(layers) {
   if (S.layers.chord) {
     const c = CHORDS[S.chordType], out = $('#outChord');
     const oldRow = out.querySelector('.grips'), keep = oldRow ? oldRow.scrollLeft : 0;
-    const list = chordVoicings();
+    const list = chordVoicings(), tu = currentTuning().n;
     const h = document.createElement('h3'); h.textContent = t('grips');
     const row = document.createElement('div'); row.className = 'grips';
     list.forEach((v, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'gripBtn' + (S.voicing === i ? ' on' : '');
-      b.setAttribute('aria-label', `${t('grips')} ${i + 1}`);
+      b.setAttribute('aria-label', v.frets.map((f, s) => `${nn(tu[s])}: ${f === null ? t('muted') : f === 0 ? t('open') : t('fret') + ' ' + f}`).join(', '));
       b.setAttribute('aria-pressed', S.voicing === i);
       b.appendChild(gripDiagram(v, S.voicing === i));
       b.addEventListener('click', () => {
         S.voicing = S.voicing === i ? null : i;
         save(); render();
-        if (S.voicing !== null) { strum(v); showOnBoard(); }
+        if (S.voicing !== null) { strum(v); showOnBoard('.L-grip'); }
       });
       row.appendChild(b);
     });
@@ -654,16 +682,18 @@ function renderInfo(layers) {
     $('#outScale').replaceChildren(toneTable(S.scaleRoot, iv, iv.map(i => IV[i])));
   }
 }
-// Gewählten Griff ins Bild holen, wenn er außerhalb des sichtbaren Ausschnitts liegt
-function showOnBoard() {
+// Gewählten Griff, Box oder Form ins Bild holen, wenn sie außerhalb des sichtbaren Ausschnitts liegen
+function showOnBoard(q) {
   if (isVertical()) return;
   const wrap = $('#boardWrap'), w = wrap.getBoundingClientRect();
-  const dots = $$('#board .L-grip').map(d => d.getBoundingClientRect());
+  const dots = $$('#board ' + q).map(d => d.getBoundingClientRect());
   if (!dots.length) return;
   const l = Math.min(...dots.map(d => d.left)), r = Math.max(...dots.map(d => d.right));
   if (l >= w.left && r <= w.right) return;
+  // Kommt eine Form mehrfach vor und passt nicht ganz ins Bild, genügt die erste
+  const mitte = r - l > w.width ? l + w.width / 2 - 24 : (l + r) / 2;
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  wrap.scrollBy({ left: (l + r) / 2 - (w.left + w.right) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  wrap.scrollBy({ left: mitte - (w.left + w.right) / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // ---------- Bedienelemente ----------
@@ -673,6 +703,30 @@ function fillSelect(sel, items, value) {
   sel.value = String(value);
   if (sel.selectedIndex < 0) sel.selectedIndex = 0;
 }
+// Auswahl als Tasten: ein Tipp statt Liste öffnen. Das <select> bleibt als Datenquelle dahinter.
+function chips(id, label) {
+  const sel = $(id);
+  let box = sel.nextElementSibling;
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'chips ' + (sel.dataset.chips || '');
+    box.setAttribute('role', 'group');
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || sel.value === b.dataset.v) return;
+      sel.value = b.dataset.v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    sel.after(box);
+  }
+  box.setAttribute('aria-label', label);
+  [...sel.options].forEach((o, i) => {
+    // Tasten wiederverwenden, damit der Tastaturfokus erhalten bleibt
+    const b = box.children[i] || box.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
+    b.dataset.v = o.value; b.textContent = o.text;
+    b.setAttribute('aria-pressed', o.selected);
+  });
+}
 function buildControls() {
   document.documentElement.lang = S.lang;
   document.title = t('appName');
@@ -680,14 +734,14 @@ function buildControls() {
   $$('[data-i18n-aria]').forEach(e => e.setAttribute('aria-label', t(e.dataset.i18nAria)));
   $('#board').setAttribute('aria-label', t('board'));
 
-  const roots = [...Array(12).keys()].map(i => [i, rootLabel(i)]);
+  const roots = [...Array(12).keys()].map(i => [i, rootLabel(i).replaceAll(' ', '')]);
   fillSelect($('#scaleRoot'), roots, S.scaleRoot);
   fillSelect($('#pentaRoot'), roots, S.pentaRoot);
   fillSelect($('#chordRoot'), roots, S.chordRoot);
   fillSelect($('#noteFocus'), [['all', t('allNotes')]].concat(roots), S.noteFocus);
   fillSelect($('#scaleType'), Object.entries(SCALES).map(([k, v]) => [k, v[S.lang]]), S.scaleType);
   fillSelect($('#pentaType'), Object.entries(PENTAS).map(([k, v]) => [k, v[S.lang]]), S.pentaType);
-  fillSelect($('#pentaBox'), [['all', t('allPos')]].concat([0,1,2,3,4].map(i => [i, `${t('box')} ${i + 1}`])), S.pentaBox);
+  fillSelect($('#pentaBox'), [['all', t('wholeNeck')]].concat([0,1,2,3,4].map(i => [i, i + 1])), S.pentaBox);
   fillSelect($('#chordType'), Object.entries(CHORDS).map(([k, v]) => [k, `${v.sym || (S.lang === 'de' ? 'Dur' : 'maj')} – ${v[S.lang]}`]), S.chordType);
 
   const tsel = $('#tuning');
@@ -717,7 +771,10 @@ function buildControls() {
   $('#optsCaged').hidden = !S.layers.caged;
   fillSelect($('#cagedRoot'), roots, S.cagedRoot);
   fillSelect($('#cagedQual'), [['major', t('major')], ['minor', t('minor')]], S.cagedQual);
-  fillSelect($('#cagedShape'), [['all', t('allShapes')]].concat(CAGED_ORDER.map(x => [x, S.lang === 'de' ? `${x}${t('shapeName')}` : `${x}${t('shapeName')}`])), S.cagedShape);
+  fillSelect($('#cagedShape'), [['all', t('all')]].concat(CAGED_ORDER.map(x => [x, x])), S.cagedShape);
+  chips('#scaleRoot', t('key')); chips('#pentaRoot', t('key')); chips('#chordRoot', t('root')); chips('#cagedRoot', t('root'));
+  chips('#pentaBox', t('position')); chips('#cagedQual', t('quality')); chips('#cagedShape', t('shape'));
+  $$('#labelMode button').forEach(b => b.setAttribute('aria-pressed', S.labels === b.dataset.v));
   $('#appVersion').textContent = APP_VERSION;
 
   $('#setLang').value = S.lang;
@@ -754,6 +811,12 @@ bind('#noteFocus', 'noteFocus');
 bind('#setLang', 'lang');
 bind('#setAcc', 'acc');
 bind('#setLabels', 'labels');
+$('#labelMode').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) { S.labels = b.dataset.v; update(); }
+});
+$('#pentaBox').addEventListener('change', () => { if (S.pentaBox !== 'all') showOnBoard('.L-penta'); });
+$('#cagedShape').addEventListener('change', () => { if (S.cagedShape !== 'all') showOnBoard('.L-caged'); });
 bind('#setFrets', 'frets', true);
 bind('#setOrient', 'orient');
 $('#setLefty').addEventListener('change', e => { S.lefty = e.target.checked; update(); });
@@ -761,7 +824,8 @@ $('#setSound').addEventListener('change', e => { S.sound = e.target.checked; sav
 
 // ---------- Einstellungen / eigene Stimmungen ----------
 const dlg = $('#settings');
-$('#settingsBtn').addEventListener('click', () => { buildCtStrings(); dlg.showModal(); });
+$('#settingsBtn').addEventListener('click', () => { buildCtStrings(); dlg.showModal(); $('#dlgTitle').focus(); });
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // Tipp neben das Fenster
 
 function renderCustomList() {
   const box = $('#customList');
@@ -771,10 +835,18 @@ function renderCustomList() {
     const row = document.createElement('div'); row.className = 'customRow';
     const span = document.createElement('span'); span.textContent = `${c.name} – ${tuningNotes(c)}`;
     const del = document.createElement('button'); del.type = 'button'; del.className = 'btn small'; del.textContent = t('del');
+    del.setAttribute('aria-label', `${t('del')}: ${c.name}`);
     del.addEventListener('click', () => {
+      const at = S.custom.indexOf(c), was = S.tuning, wasVoicing = S.voicing;
       S.custom = S.custom.filter(x => x.id !== c.id);
-      if (S.tuning === c.id) S.tuning = 'std';
+      if (S.tuning === c.id) { S.tuning = 'std'; S.voicing = null; }
       update();
+      $('#dlgTitle').focus();
+      toast(`„${c.name}“ ${t('deleted')}`, () => {
+        S.custom.splice(at, 0, c);
+        if (was === c.id) { S.tuning = was; S.voicing = wasVoicing; }
+        update();
+      });
     });
     row.append(span, del); box.appendChild(row);
   });
@@ -799,10 +871,11 @@ $('#ctSave').addEventListener('click', () => {
   const name = ($('#ctName').value || '').trim() || t('defaultName');
   const id = 'c' + Date.now();
   S.custom.push({ id, name, n: notes });
-  S.tuning = id;
+  S.tuning = id; S.voicing = null;
   $('#ctName').value = '';
   $('#customEditor').open = false;
   update();
+  toast(`„${name}“ ${t('saved')}`);
 });
 
 // ---------- Antippen: Ton + Hinweis ----------
@@ -834,11 +907,20 @@ function pluck(midi) {
   } catch {}
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, undo) {
   let tEl = $('#toast');
-  if (!tEl) { tEl = document.createElement('div'); tEl.id = 'toast'; document.body.appendChild(tEl); }
-  tEl.textContent = msg; tEl.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => tEl.classList.remove('show'), 1600);
+  if (!tEl) { tEl = document.createElement('div'); tEl.id = 'toast'; tEl.setAttribute('role', 'status'); }
+  // Ein offenes Fenster liegt über allem, deshalb muss der Hinweis darin stehen
+  const home = $('dialog[open]') || document.body;
+  if (tEl.parentNode !== home) home.appendChild(tEl);
+  tEl.textContent = msg;
+  if (undo) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t('undo');
+    b.addEventListener('click', () => { tEl.classList.remove('show'); undo(); });
+    tEl.appendChild(b);
+  }
+  requestAnimationFrame(() => tEl.classList.add('show'));
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => tEl.classList.remove('show'), undo ? 7000 : 2400);
 }
 $('#board').addEventListener('click', e => {
   const target = e.target.closest('[data-s]');
@@ -871,6 +953,8 @@ async function hardReload() {
   location.reload();
 }
 async function checkForUpdate(manual) {
+  const btn = $('#updateBtn');
+  if (manual) btn.disabled = true;
   try { if (swReg) await swReg.update(); } catch {}
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -887,6 +971,7 @@ async function checkForUpdate(manual) {
     }
     if (manual) toast(t('upToDate') + ' (' + APP_VERSION + ')');
   } catch { if (manual) toast(t('offline')); }
+  btn.disabled = false;
 }
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;

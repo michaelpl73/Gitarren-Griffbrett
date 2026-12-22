@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Gitarren-Griffbrett</title>
   <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=1.4">
+  <link rel="stylesheet" href="app.css?v=1.5">
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +22,10 @@
       <select id="tuning"></select>
     </label>
     <div class="topActions">
+      <div class="seg" id="labelMode" role="group" aria-label="Beschriftung" data-i18n-aria="labels">
+        <button type="button" data-v="note" aria-label="Notennamen" data-i18n-aria="labNote">C D E</button>
+        <button type="button" data-v="interval" aria-label="Intervalle" data-i18n-aria="labInterval">1 2 3</button>
+      </div>
       <button id="installBtn" class="btn" hidden data-i18n="install">Installieren</button>
       <button id="settingsBtn" class="iconBtn" aria-label="Einstellungen" data-i18n-aria="settings">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
@@ -30,11 +34,11 @@
   </header>
 
   <main>
-    <section class="boardWrap" id="boardWrap">
+    <section class="boardWrap" id="boardWrap" tabindex="0" aria-label="Griffbrett" data-i18n-aria="board">
       <svg id="board" role="img" aria-label="Griffbrett"></svg>
     </section>
 
-    <div class="toggles" role="group">
+    <div class="toggles" role="group" aria-label="Anzeige auf dem Griffbrett" data-i18n-aria="layers">
       <button class="toggle" data-layer="notes" aria-pressed="false"><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></button>
       <button class="toggle" data-layer="scale" aria-pressed="false"><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></button>
       <button class="toggle" data-layer="penta" aria-pressed="false"><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></button>
@@ -48,34 +52,34 @@
       <section class="layer" id="optsChord" hidden>
         <h2><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></h2>
         <div class="fields">
-          <label class="field"><span data-i18n="root">Grundton</span><select id="chordRoot" class="rootSel"></select></label>
-          <label class="field"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
+          <div class="field full"><span data-i18n="root">Grundton</span><select id="chordRoot" data-chips="roots" hidden></select></div>
+          <label class="field full"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
         </div>
         <div class="out" id="outChord"></div>
       </section>
       <section class="layer" id="optsCaged" hidden>
         <h2><i class="sw sw-caged"></i><span>CAGED</span></h2>
-        <div class="fields three">
-          <label class="field"><span data-i18n="root">Grundton</span><select id="cagedRoot" class="rootSel"></select></label>
-          <label class="field"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual"></select></label>
-          <label class="field"><span data-i18n="shape">Form</span><select id="cagedShape"></select></label>
+        <div class="fields">
+          <div class="field full"><span data-i18n="root">Grundton</span><select id="cagedRoot" data-chips="roots" hidden></select></div>
+          <div class="field full"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual" data-chips="two" hidden></select></div>
+          <div class="field full"><span data-i18n="shape">Form</span><select id="cagedShape" data-chips="six" hidden></select></div>
         </div>
         <div class="out" id="outCaged"></div>
       </section>
       <section class="layer" id="optsPenta" hidden>
         <h2><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></h2>
         <div class="fields">
-          <label class="field"><span data-i18n="key">Tonart</span><select id="pentaRoot" class="rootSel"></select></label>
-          <label class="field"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
-          <label class="field full"><span data-i18n="position">Position</span><select id="pentaBox"></select></label>
+          <div class="field full"><span data-i18n="key">Tonart</span><select id="pentaRoot" data-chips="roots" hidden></select></div>
+          <label class="field full"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
+          <div class="field full"><span data-i18n="position">Position</span><select id="pentaBox" data-chips="six" hidden></select></div>
         </div>
         <div class="out" id="outPenta"></div>
       </section>
       <section class="layer" id="optsScale" hidden>
         <h2><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></h2>
         <div class="fields">
-          <label class="field"><span data-i18n="key">Tonart</span><select id="scaleRoot" class="rootSel"></select></label>
-          <label class="field"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
+          <div class="field full"><span data-i18n="key">Tonart</span><select id="scaleRoot" data-chips="roots" hidden></select></div>
+          <label class="field full"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
         </div>
         <div class="out" id="outScale"></div>
       </section>
@@ -89,9 +93,9 @@
     </div>
   </main>
 
-  <dialog id="settings">
+  <dialog id="settings" aria-labelledby="dlgTitle">
     <form method="dialog" class="dlg">
-      <h2 data-i18n="settings">Einstellungen</h2>
+      <h2 id="dlgTitle" tabindex="-1" data-i18n="settings">Einstellungen</h2>
 
       <label class="field"><span data-i18n="language">Sprache</span>
         <select id="setLang">
@@ -148,6 +152,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=1.4"></script>
+  <script src="app.js?v=1.5"></script>
 </body>
 </html>
