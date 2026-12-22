@@ -3,72 +3,90 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#1a1410">
+  <meta name="theme-color" content="#141415">
   <meta name="description" content="Gitarren-Griffbrett: Noten, Tonleitern, Akkorde und Pentatoniken in allen gängigen Stimmungen">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <title>Gitarren-Griffbrett</title>
-  <link rel="stylesheet" href="app.css?v=1.3">
+  <link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app.css?v=1.4">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <img src="icons/icon-192.png" alt="" width="32" height="32">
-      <b data-i18n="appName">Gitarren-Griffbrett</b>
-    </div>
+    <h1 data-i18n="appName">Gitarren-Griffbrett</h1>
+    <label class="tuning">
+      <span class="srOnly" data-i18n="tuning">Stimmung</span>
+      <span class="tuningText" aria-hidden="true"><b id="tuningName"></b><small id="tuningNotes"></small></span>
+      <select id="tuning"></select>
+    </label>
     <div class="topActions">
-      <button id="installBtn" class="btn small" hidden data-i18n="install">Installieren</button>
-      <button id="settingsBtn" class="iconBtn" aria-label="Einstellungen" data-i18n-aria="settings">⚙</button>
+      <button id="installBtn" class="btn" hidden data-i18n="install">Installieren</button>
+      <button id="settingsBtn" class="iconBtn" aria-label="Einstellungen" data-i18n-aria="settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+      </button>
     </div>
   </header>
 
   <main>
-    <section class="panel">
-      <div class="row">
-        <label class="field grow">
-          <span data-i18n="tuning">Stimmung</span>
-          <select id="tuning"></select>
-        </label>
-      </div>
-
-      <div class="toggles" role="group">
-        <button class="toggle" data-layer="notes" aria-pressed="false"><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></button>
-        <button class="toggle" data-layer="scale" aria-pressed="false"><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></button>
-        <button class="toggle" data-layer="penta" aria-pressed="false"><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></button>
-        <button class="toggle" data-layer="chord" aria-pressed="false"><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></button>
-        <button class="toggle" data-layer="caged" aria-pressed="false"><i class="sw sw-caged"></i><span>CAGED</span></button>
-      </div>
-
-      <div class="opts" id="optsScale" hidden>
-        <label class="field"><span data-i18n="key">Tonart</span><select id="scaleRoot" class="rootSel"></select></label>
-        <label class="field grow"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
-      </div>
-      <div class="opts" id="optsPenta" hidden>
-        <label class="field"><span data-i18n="key">Tonart</span><select id="pentaRoot" class="rootSel"></select></label>
-        <label class="field grow"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
-        <label class="field"><span data-i18n="position">Position</span><select id="pentaBox"></select></label>
-      </div>
-      <div class="opts" id="optsChord" hidden>
-        <label class="field"><span data-i18n="root">Grundton</span><select id="chordRoot" class="rootSel"></select></label>
-        <label class="field grow"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
-      </div>
-      <div class="opts" id="optsCaged" hidden>
-        <label class="field"><span data-i18n="root">Grundton</span><select id="cagedRoot" class="rootSel"></select></label>
-        <label class="field"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual"></select></label>
-        <label class="field grow"><span data-i18n="shape">Form</span><select id="cagedShape"></select></label>
-      </div>
-      <div class="opts" id="optsNotes" hidden>
-        <label class="field grow"><span data-i18n="highlightNote">Note hervorheben</span><select id="noteFocus"></select></label>
-      </div>
-    </section>
-
     <section class="boardWrap" id="boardWrap">
       <svg id="board" role="img" aria-label="Griffbrett"></svg>
     </section>
 
-    <section class="panel" id="info"></section>
+    <div class="toggles" role="group">
+      <button class="toggle" data-layer="notes" aria-pressed="false"><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></button>
+      <button class="toggle" data-layer="scale" aria-pressed="false"><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></button>
+      <button class="toggle" data-layer="penta" aria-pressed="false"><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></button>
+      <button class="toggle" data-layer="chord" aria-pressed="false"><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></button>
+      <button class="toggle" data-layer="caged" aria-pressed="false"><i class="sw sw-caged"></i><span>CAGED</span></button>
+    </div>
+
+    <p class="empty" id="empty" data-i18n="hintEmpty" hidden></p>
+
+    <div class="layers">
+      <section class="layer" id="optsChord" hidden>
+        <h2><i class="sw sw-chord"></i><span data-i18n="layerChord">Akkord</span></h2>
+        <div class="fields">
+          <label class="field"><span data-i18n="root">Grundton</span><select id="chordRoot" class="rootSel"></select></label>
+          <label class="field"><span data-i18n="chord">Akkord</span><select id="chordType"></select></label>
+        </div>
+        <div class="out" id="outChord"></div>
+      </section>
+      <section class="layer" id="optsCaged" hidden>
+        <h2><i class="sw sw-caged"></i><span>CAGED</span></h2>
+        <div class="fields three">
+          <label class="field"><span data-i18n="root">Grundton</span><select id="cagedRoot" class="rootSel"></select></label>
+          <label class="field"><span data-i18n="quality">Tongeschlecht</span><select id="cagedQual"></select></label>
+          <label class="field"><span data-i18n="shape">Form</span><select id="cagedShape"></select></label>
+        </div>
+        <div class="out" id="outCaged"></div>
+      </section>
+      <section class="layer" id="optsPenta" hidden>
+        <h2><i class="sw sw-penta"></i><span data-i18n="layerPenta">Pentatonik</span></h2>
+        <div class="fields">
+          <label class="field"><span data-i18n="key">Tonart</span><select id="pentaRoot" class="rootSel"></select></label>
+          <label class="field"><span data-i18n="pentatonic">Pentatonik</span><select id="pentaType"></select></label>
+          <label class="field full"><span data-i18n="position">Position</span><select id="pentaBox"></select></label>
+        </div>
+        <div class="out" id="outPenta"></div>
+      </section>
+      <section class="layer" id="optsScale" hidden>
+        <h2><i class="sw sw-scale"></i><span data-i18n="layerScale">Tonleiter</span></h2>
+        <div class="fields">
+          <label class="field"><span data-i18n="key">Tonart</span><select id="scaleRoot" class="rootSel"></select></label>
+          <label class="field"><span data-i18n="scale">Tonleiter</span><select id="scaleType"></select></label>
+        </div>
+        <div class="out" id="outScale"></div>
+      </section>
+      <section class="layer" id="optsNotes" hidden>
+        <h2><i class="sw sw-notes"></i><span data-i18n="layerNotes">Alle Noten</span></h2>
+        <div class="fields">
+          <label class="field full"><span data-i18n="highlightNote">Note hervorheben</span><select id="noteFocus"></select></label>
+        </div>
+        <div class="out" id="outNotes"></div>
+      </section>
+    </div>
   </main>
 
   <dialog id="settings">
@@ -105,8 +123,8 @@
           <option value="v" data-i18n="orV">Senkrecht</option>
         </select>
       </label>
-      <label class="check"><input type="checkbox" id="setLefty"> <span data-i18n="lefty">Linkshänder</span></label>
-      <label class="check"><input type="checkbox" id="setSound"> <span data-i18n="sound">Ton beim Antippen</span></label>
+      <label class="check"><span data-i18n="lefty">Linkshänder</span><input type="checkbox" role="switch" id="setLefty"></label>
+      <label class="check"><span data-i18n="sound">Ton beim Antippen</span><input type="checkbox" role="switch" id="setSound"></label>
 
       <h3 data-i18n="customTunings">Eigene Stimmungen</h3>
       <div id="customList"></div>
@@ -130,6 +148,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=1.3"></script>
+  <script src="app.js?v=1.4"></script>
 </body>
 </html>

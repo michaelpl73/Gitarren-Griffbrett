@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 /* Gitarren-Griffbrett – Noten, Tonleitern, Pentatoniken und Akkorde */
 
 // ---------- Musik-Daten ----------
@@ -377,7 +377,7 @@ function gripDiagram(v, active) {
       const y = y0 + (f - startFret) * rowH + rowH / 2;
       const isRoot = mod(tu[s] + f) === S.chordRoot;
       el('circle', { cx: x, cy: y, r: 6.5, class: 'gDot' + (isRoot ? ' root' : '') }, svgEl);
-      if (v.fingers[s]) el('text', { x, y: y + 0.5, class: 'gFinger' }, svgEl, v.fingers[s]);
+      if (v.fingers[s]) el('text', { x, y: y + 0.5, class: 'gFinger' + (isRoot ? ' root' : '') }, svgEl, v.fingers[s]);
     }
     const name = f === null ? '' : nn(tu[s] + f);
     el('text', { x, y: H - 4, class: 'gNote' }, svgEl, name);
@@ -469,7 +469,7 @@ function render() {
   } else {
     strGap = 38;
     alongStart = 30;
-    neckLen = Math.max(availW - alongStart - openSpace - 14, N * (availW < 600 ? 44 : 50));
+    neckLen = Math.max(availW - alongStart - openSpace - 14, N * (availW < 900 ? 44 : 50));
     crossStart = 6 + bandPad + strGap / 2;
   }
   const crossLen = (NS - 1) * strGap;
@@ -500,8 +500,27 @@ function render() {
     return el('rect', Object.assign({ x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) }, attrs), parent || svg);
   };
 
-  // Holz
-  rectAB(along(0), -0.5, along(N), NS - 0.5, { class: 'wood', rx: 3 });
+  // Farbverläufe: quer zu den Saiten (Holz) bzw. quer zum Bundstab (Metall)
+  const defs = el('defs', {}, svg);
+  const gradient = (id, across, stops) => {
+    const g = el('linearGradient', across !== vert ? { id, x1: 0, y1: 0, x2: 0, y2: 1 } : { id, x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+    stops.forEach(([offset, color]) => el('stop', { offset, 'stop-color': color }, g));
+  };
+  gradient('gWood', true, [[0, '#2b1c15'], [0.3, '#3a271d'], [0.7, '#36241b'], [1, '#261811']]);
+  gradient('gFret', false, [[0, '#6f6c68'], [0.4, '#e9e6e0'], [1, '#77736e']]);
+  gradient('gNut', false, [[0, '#cfc4ae'], [0.5, '#f4ecdc'], [1, '#b9ad96']]);
+  gradient('gPearl', true, [[0, '#d9dcd6'], [0.5, '#b4b9bb'], [1, '#d8cfc4']]);
+
+  // Holz mit Maserung (fester Zufallswert, damit sie beim Neuzeichnen gleich bleibt)
+  rectAB(along(0), -0.5, along(N) + 14, NS - 0.5, { class: 'wood', fill: 'url(#gWood)' });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < NS * 14; i++) {
+    const a1 = along(0) + rnd() * neckLen * 0.9, len = 60 + rnd() * 260;
+    const b = -0.45 + rnd() * (NS - 0.1), drift = (rnd() - 0.5) * 0.12;
+    line(a1, b, Math.min(a1 + len, along(N) + 14), Math.min(NS - 0.5, Math.max(-0.5, b + drift)),
+      rnd() > 0.35 ? 'grain dark' : 'grain light', { 'stroke-width': (0.5 + rnd() * 0.9).toFixed(2) });
+  }
   // CAGED-Bereiche
   shapes.forEach((sh, i) => {
     const a1 = sh.lo === 0 ? 0 : along(sh.lo - 1), a2 = along(sh.hi);
@@ -516,10 +535,11 @@ function render() {
   const single = [3,5,7,9,15,17,19,21];
   for (let f = 1; f <= N; f++) {
     const spots = f % 12 === 0 ? [(NS - 1) * 0.25, (NS - 1) * 0.75] : single.includes(f) ? [(NS - 1) / 2] : [];
-    spots.forEach(b => { const [x, y] = P(mid(f), b); el('circle', { cx: x, cy: y, r: 6, class: 'inlay' }, svg); });
+    spots.forEach(b => { const [x, y] = P(mid(f), b); el('circle', { cx: x, cy: y, r: 4.5, class: 'inlay', fill: 'url(#gPearl)' }, svg); });
   }
   // Bundstäbchen
-  for (let k = 0; k <= N; k++) line(along(k), -0.5, along(k), NS - 0.5, k === 0 ? 'nut' : 'fret');
+  for (let k = 1; k <= N; k++) rectAB(along(k) - 1.5, -0.5, along(k) + 1.5, NS - 0.5, { class: 'fret', fill: 'url(#gFret)' });
+  rectAB(along(0) - 6, -0.5, along(0), NS - 0.5, { class: 'nut', fill: 'url(#gNut)', rx: 1 });
   // Bundnummern
   const marked = [3,5,7,9,12,15,17,19,21,24];
   for (let f = 0; f <= N; f++) {
@@ -534,7 +554,11 @@ function render() {
   for (let s = 0; s < NS; s++) {
     const b = strRow(s);
     const thick = 0.9 + 2.3 * (hi - tu[s]) / ((hi - lo) || 1);
-    line(along(0), b, along(N), b, 'string', { 'stroke-width': thick.toFixed(2) });
+    const wound = tu[s] < 55; // tiefe Saiten sind umwickelt (Bronze), hohe blank (Stahl)
+    const sh = (1 + thick / 2) / strGap;
+    line(along(0), b + sh, along(N) + 14, b + sh, 'stringShadow', { 'stroke-width': thick.toFixed(2) });
+    line(0, b, along(N) + 14, b, 'string ' + (wound ? 'wound' : 'plain'), { 'stroke-width': thick.toFixed(2) });
+    if (wound) line(0, b, along(N) + 14, b, 'winding', { 'stroke-width': thick.toFixed(2) });
     const p = P(0, b);
     const [lx, ly] = vert ? [p[0], 15] : [flipAlong ? W - 14 : 14, p[1] + 4];
     el('text', { x: lx, y: ly, class: 'strName' }, svg, nn(tu[s]));
@@ -549,7 +573,7 @@ function render() {
     el('text', { x, y, class: 'mute' }, svg, '×');
   });
   const fw = along(N) - along(N - 1);
-  const r = Math.max(9, Math.min(15, strGap * 0.4, fw * 0.42));
+  const r = Math.max(9, Math.min(14, strGap * 0.4, fw * 0.42));
   for (let s = 0; s < NS; s++) {
     const b = strRow(s);
     for (let f = 0; f <= N; f++) {
@@ -571,68 +595,75 @@ function render() {
   renderInfo(layers);
 }
 
-// ---------- Info ----------
-function renderInfo(layers) {
-  const box = $('#info');
-  box.innerHTML = '';
-  const tu = currentTuning();
-  const head = document.createElement('p');
-  head.className = 'muted';
-  head.textContent = `${t('tuning')}: ${tu[S.lang]} (${tuningNotes(tu)})`;
-  if (!layers.length) {
-    const p = document.createElement('p'); p.textContent = t('hintEmpty'); box.appendChild(p);
-    box.appendChild(head); return;
-  }
-  const add = (cls, title, notes, ivs) => {
-    const d = document.createElement('div'); d.className = 'infoItem';
-    const h = document.createElement('h3'); h.innerHTML = `<i class="sw sw-${cls}"></i>`; h.append(title); d.appendChild(h);
-    const p1 = document.createElement('p'); p1.innerHTML = `<b>${t('tones')}:</b> `; p1.append(notes.join(' – ')); d.appendChild(p1);
-    if (ivs) { const p2 = document.createElement('p'); p2.innerHTML = `<b>${t('intervals')}:</b> `; p2.append(ivs.join(' – ')); d.appendChild(p2); }
-    box.appendChild(d);
+// ---------- Angaben je Ebene ----------
+function toneTable(root, semis, ivs) {
+  const wrap = document.createElement('div'); wrap.className = 'tonesWrap';
+  const table = document.createElement('table'); table.className = 'tones';
+  const row = (head, cells) => {
+    const tr = table.insertRow();
+    const th = document.createElement('th'); th.scope = 'row'; th.textContent = head; tr.appendChild(th);
+    cells.forEach((c, i) => {
+      const td = tr.insertCell(); const s = document.createElement('span'); s.textContent = c;
+      if (mod(semis[i]) === 0) td.className = 'root';
+      td.appendChild(s);
+    });
   };
+  row(t('tones'), semis.map(x => nn(root + x)));
+  row(t('intervals'), ivs);
+  wrap.appendChild(table);
+  return wrap;
+}
+const hintP = text => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = text; return p; };
+
+function renderInfo(layers) {
+  $('#empty').hidden = layers.length > 0;
   if (S.layers.chord) {
-    const c = CHORDS[S.chordType];
-    add('chord', `${nn(S.chordRoot)}${c.sym} – ${c[S.lang]}`, c.t.map(x => nn(S.chordRoot + x[0])), c.t.map(x => x[1]));
+    const c = CHORDS[S.chordType], out = $('#outChord');
+    const oldRow = out.querySelector('.grips'), keep = oldRow ? oldRow.scrollLeft : 0;
     const list = chordVoicings();
-    const wrapG = document.createElement('div'); wrapG.className = 'infoItem';
-    const h = document.createElement('h4'); h.textContent = t('grips'); wrapG.appendChild(h);
-    const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = list.length ? t('gripHint') : t('noGrips'); wrapG.appendChild(hint);
+    const h = document.createElement('h3'); h.textContent = t('grips');
     const row = document.createElement('div'); row.className = 'grips';
     list.forEach((v, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'gripBtn' + (S.voicing === i ? ' on' : '');
       b.setAttribute('aria-label', `${t('grips')} ${i + 1}`);
+      b.setAttribute('aria-pressed', S.voicing === i);
       b.appendChild(gripDiagram(v, S.voicing === i));
-      b.addEventListener('click', () => { S.voicing = S.voicing === i ? null : i; if (S.voicing !== null) strum(v); save(); render(); });
+      b.addEventListener('click', () => {
+        S.voicing = S.voicing === i ? null : i;
+        save(); render();
+        if (S.voicing !== null) { strum(v); showOnBoard(); }
+      });
       row.appendChild(b);
     });
-    wrapG.appendChild(row); box.appendChild(wrapG);
+    out.replaceChildren(toneTable(S.chordRoot, c.t.map(x => x[0]), c.t.map(x => x[1])), h, row, hintP(list.length ? t('gripHint') : t('noGrips')));
+    row.scrollLeft = keep;
   }
   if (S.layers.caged) {
     const third = S.cagedQual === 'major' ? 4 : 3;
-    const title = `${nn(S.cagedRoot)} ${t(S.cagedQual)} – CAGED`;
-    const shapes = cagedShapes();
-    add('caged', title, [0, third, 7].map(i => nn(S.cagedRoot + i)), ['1', third === 4 ? '3' : '♭3', '5']);
-    const p = document.createElement('p');
-    if (!cagedSupported(currentTuning().n)) { p.className = 'hint'; p.textContent = t('cagedNA'); }
-    else p.textContent = `${t('cagedShapes')}: ` + shapes.map(sh => `${sh.shape} (${sh.lo === sh.hi ? sh.lo : sh.lo + '–' + sh.hi})`).join(' · ');
-    box.lastChild.appendChild(p);
+    const list = hintP(cagedSupported(currentTuning().n)
+      ? `${t('cagedShapes')}: ` + cagedShapes().map(sh => `${sh.shape} (${sh.lo === sh.hi ? sh.lo : sh.lo + '–' + sh.hi})`).join(', ')
+      : t('cagedNA'));
+    $('#outCaged').replaceChildren(toneTable(S.cagedRoot, [0, third, 7], ['1', third === 4 ? '3' : '♭3', '5']), list);
   }
   if (S.layers.penta) {
-    const p = PENTAS[S.pentaType];
-    const pos = S.pentaBox === 'all' ? '' : ` · ${t('box')} ${+S.pentaBox + 1}`;
-    add('penta', `${nn(S.pentaRoot)} ${p[S.lang]}${pos}`, p.iv.map(i => nn(S.pentaRoot + i)), p.iv.map(i => IV[i]));
+    const iv = PENTAS[S.pentaType].iv;
+    $('#outPenta').replaceChildren(toneTable(S.pentaRoot, iv, iv.map(i => IV[i])));
   }
   if (S.layers.scale) {
-    const sc = SCALES[S.scaleType];
-    add('scale', `${nn(S.scaleRoot)} ${sc[S.lang]}`, sc.iv.map(i => nn(S.scaleRoot + i)), sc.iv.map(i => IV[i]));
+    const iv = SCALES[S.scaleType].iv;
+    $('#outScale').replaceChildren(toneTable(S.scaleRoot, iv, iv.map(i => IV[i])));
   }
-  if (S.layers.notes) {
-    const title = S.noteFocus === 'all' ? t('layerNotes') : `${t('highlightNote')}: ${nn(+S.noteFocus)}`;
-    const d = document.createElement('div'); d.className = 'infoItem';
-    const h = document.createElement('h3'); h.innerHTML = '<i class="sw sw-notes"></i>'; h.append(title); d.appendChild(h);
-    box.appendChild(d);
-  }
-  box.appendChild(head);
+}
+// Gewählten Griff ins Bild holen, wenn er außerhalb des sichtbaren Ausschnitts liegt
+function showOnBoard() {
+  if (isVertical()) return;
+  const wrap = $('#boardWrap'), w = wrap.getBoundingClientRect();
+  const dots = $$('#board .L-grip').map(d => d.getBoundingClientRect());
+  if (!dots.length) return;
+  const l = Math.min(...dots.map(d => d.left)), r = Math.max(...dots.map(d => d.right));
+  if (l >= w.left && r <= w.right) return;
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wrap.scrollBy({ left: (l + r) / 2 - (w.left + w.right) / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // ---------- Bedienelemente ----------
@@ -671,6 +702,8 @@ function buildControls() {
   }
   tsel.value = S.tuning;
   if (tsel.selectedIndex < 0) { S.tuning = 'std'; tsel.value = 'std'; }
+  $('#tuningName').textContent = currentTuning()[S.lang];
+  $('#tuningNotes').textContent = tuningNotes(currentTuning());
 
   $$('.toggle').forEach(b => {
     const on = !!S.layers[b.dataset.layer];
